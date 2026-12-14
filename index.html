@@ -1,1 +1,535 @@
-我很帥
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投資策略模擬實驗室</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101827;color:#e8eef7;
+ font-family:Arial,"Microsoft JhengHei",sans-serif;
+}
+header{
+ padding:22px;text-align:center;
+ background:#1c2b40;border-bottom:1px solid #34465d;
+}
+header h1{margin:0;font-size:25px}
+header p{color:#9fb1c9;font-size:13px}
+main{max-width:1200px;margin:auto;padding:18px}
+.section-title{
+ font-size:19px;margin:24px 0 14px;
+ border-left:4px solid #49b9aa;padding-left:10px;
+}
+.funds{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:12px;
+}
+.card,.panel{
+ background:#1c2b40;border:1px solid #34465d;
+ border-radius:12px;padding:16px;
+}
+.card{cursor:pointer;transition:.2s}
+.card.selected{border:2px solid #49cbb4;background:#263b51}
+.card h3{margin:0 0 12px;font-size:17px}
+.price{font-size:24px;font-weight:bold}
+.profit{margin-top:8px;font-size:14px}
+.muted{color:#9fb1c9;font-size:12px}
+.green{color:#54d6a5}
+.red{color:#ff8181}
+.controls{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:14px;
+}
+label{display:block;font-size:13px;color:#aebed1;margin:10px 0 5px}
+input,select{
+ width:100%;padding:10px;border-radius:7px;
+ background:#101827;color:white;
+ border:1px solid #52657e;
+}
+button{
+ border:0;border-radius:7px;padding:11px 14px;
+ cursor:pointer;font-weight:bold;
+ background:#287f78;color:white;
+}
+button:hover{filter:brightness(1.15)}
+button.secondary{background:#40536c}
+button.danger{background:#a64d55}
+button.gold{background:#a47b36}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.stats{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:10px;margin-top:14px;
+}
+.stat{background:#101827;padding:13px;border-radius:8px}
+.stat strong{display:block;font-size:19px;margin-top:7px}
+#chart{width:100%;height:230px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;text-align:left;border-bottom:1px solid #34465d}
+th{color:#9fb1c9}
+#logs{max-height:260px;overflow:auto}
+.note{font-size:12px;color:#9fb1c9;line-height:1.7}
+@media(max-width:760px){
+ .funds{grid-template-columns:repeat(2,1fr)}
+ .controls{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>📊 投資策略模擬實驗室</h1>
+<p>四種基金 × 五種操作 × 市場行情模擬</p>
+</header>
+
+<main>
+
+<div class="section-title">一、虛擬基金市場</div>
+<div class="funds" id="funds"></div>
+
+<div class="section-title">二、投資操作設定</div>
+<div class="panel">
+ <div class="controls">
+  <div>
+   <label>選擇基金</label>
+   <select id="fundSelect"></select>
+
+   <label>投資金額（元）</label>
+   <input id="amount" type="number" value="10000" min="1000">
+  </div>
+
+  <div>
+   <label>定期定額週期</label>
+   <select id="frequency">
+    <option value="20">每20個交易日</option>
+    <option value="10">每10個交易日</option>
+    <option value="5">每5個交易日</option>
+   </select>
+
+   <label>停損設定（%）</label>
+   <input id="stopLoss" type="number" value="8" min="1" max="90">
+  </div>
+
+  <div>
+   <label>停利設定（%）</label>
+   <input id="takeProfit" type="number" value="15" min="1" max="500">
+
+   <label>模擬推進天數</label>
+   <select id="days">
+    <option value="1">1天</option>
+    <option value="5">5天</option>
+    <option value="20">20天</option>
+    <option value="60">60天</option>
+    <option value="120">120天</option>
+   </select>
+  </div>
+ </div>
+
+ <div class="actions">
+  <button onclick="buy('單筆')">單筆投資</button>
+  <button onclick="toggleDCA()">啟動定期定額</button>
+  <button onclick="buy('加碼')">加碼投資</button>
+  <button class="danger" onclick="sellAll('手動停損')">停損出場</button>
+  <button class="gold" onclick="sellAll('手動停利')">停利出場</button>
+ </div>
+
+ <div class="actions">
+  <button onclick="advance()">▶ 推進模擬天數</button>
+  <button class="secondary" onclick="advance(1)">前進1天</button>
+  <button class="secondary" onclick="advance(20)">前進20天</button>
+  <button class="secondary" onclick="resetAll()">重新開始</button>
+ </div>
+ <p class="note" id="dcaStatus">定期定額：尚未啟動</p>
+</div>
+
+<div class="section-title">三、投資績效分析</div>
+<div class="panel">
+ <div class="muted" id="selectedName">目前選擇：積極型基金</div>
+ <div class="stats">
+  <div class="stat">
+   <span class="muted">目前資產總值</span>
+   <strong id="totalValue">$100,000</strong>
+  </div>
+  <div class="stat">
+   <span class="muted">累計損益</span>
+   <strong id="profit">$0</strong>
+  </div>
+  <div class="stat">
+   <span class="muted">報酬率</span>
+   <strong id="return">0.00%</strong>
+  </div>
+  <div class="stat">
+   <span class="muted">累計交易成本</span>
+   <strong id="fees">$0</strong>
+  </div>
+ </div>
+
+ <div style="margin-top:20px">
+  <canvas id="chart"></canvas>
+ </div>
+ <div class="muted">資產總值走勢（含現金及持有單位市值）</div>
+</div>
+
+<div class="section-title">四、四種基金比較</div>
+<div class="panel table-wrap">
+<table>
+<thead>
+<tr>
+<th>基金</th><th>現金</th><th>持有市值</th>
+<th>總資產</th><th>損益</th><th>報酬率</th>
+<th>最大回撤</th>
+</tr>
+</thead>
+<tbody id="comparison"></tbody>
+</table>
+</div>
+
+<div class="section-title">五、交易紀錄</div>
+<div class="panel table-wrap">
+<table>
+<thead>
+<tr>
+<th>日期</th><th>基金</th><th>操作</th>
+<th>金額</th><th>手續費</th><th>交易稅</th>
+</tr>
+</thead>
+<tbody id="logs"></tbody>
+</table>
+</div>
+
+<p class="note">
+本系統為教育用途的隨機市場模擬，不代表真實市場報價。
+初始資金每檔100,000元。模擬採ETF一般交易費率假設，
+手續費以0.1425%、最低20元計算，賣出交易稅0.1%。
+實際券商優惠及最低費用可能不同。
+不包含股息、配息、滑價、匯率、休市日及其他特殊交易規則。
+</p>
+</main>
+
+<script>
+const CONFIG = {
+ initialCash:100000,
+ commission:0.001425,
+ minimumFee:20,
+ tax:0.001,
+ tradingDays:252
+};
+
+const definitions = [
+ {name:"積極型",price:100,stock:0.85,vol:0.014,drift:0.00035,fee:0.008},
+ {name:"平衡型",price:100,stock:0.60,vol:0.008,drift:0.00025,fee:0.006},
+ {name:"保守型",price:100,stock:0.25,vol:0.0035,drift:0.00012,fee:0.004},
+ {name:"新創型",price:100,stock:0.90,vol:0.022,drift:0.00045,fee:0.010}
+];
+
+let funds=[];
+let selected=0;
+let day=0;
+let logs=[];
+let marketHistory=[];
+let dcaOn=false;
+
+function createFunds(){
+ funds=definitions.map(d=>({
+  ...d,
+  cash:CONFIG.initialCash,
+  units:0,
+  avgCost:0,
+  totalFees:0,
+  totalTax:0,
+  totalBuys:0,
+  history:[CONFIG.initialCash],
+  peak:CONFIG.initialCash,
+  maxDD:0
+ }));
+}
+
+function money(n){
+ return "$"+Math.round(n).toLocaleString("zh-TW");
+}
+function pct(n){
+ return (n*100).toFixed(2)+"%";
+}
+function commission(amount){
+ return Math.max(CONFIG.minimumFee,Math.floor(amount*CONFIG.commission));
+}
+function asset(f){
+ return f.cash+f.units*f.price;
+}
+function investedReturn(f){
+ return asset(f)/CONFIG.initialCash-1;
+}
+function addLog(f,type,amount,fee,tax){
+ logs.unshift({
+  day,type,fund:f.name,amount,fee,tax
+ });
+ if(logs.length>200)logs.pop();
+}
+function renderFunds(){
+ document.getElementById("funds").innerHTML=funds.map((f,i)=>{
+  let ret=investedReturn(f);
+  return `<div class="card ${i===selected?'selected':''}"
+   onclick="selectFund(${i})">
+   <h3>${f.name}基金</h3>
+   <div class="price">${f.price.toFixed(2)}</div>
+   <div class="muted">目前單位淨值（模擬）</div>
+   <div class="profit ${ret>=0?'green':'red'}">
+   ${pct(ret)}　${money(asset(f))}
+   </div>
+   <div class="muted">股票配置 ${f.stock*100}%</div>
+  </div>`;
+ }).join("");
+}
+
+function selectFund(i){
+ selected=i;
+ document.getElementById("fundSelect").value=i;
+ render();
+}
+
+function buy(type){
+ let f=funds[selected];
+ let amount=Number(document.getElementById("amount").value);
+ if(!Number.isFinite(amount)||amount<1000){
+  alert("投資金額至少1000元");
+  return;
+ }
+ let fee=commission(amount);
+ if(amount+fee>f.cash){
+  alert("基金帳戶現金不足");
+  return;
+ }
+ let units=(amount-fee)/f.price;
+ f.avgCost=(f.avgCost*f.units+amount)/(f.units+units);
+ f.units+=units;
+ f.cash-=amount+fee;
+ f.totalFees+=fee;
+ f.totalBuys+=amount+fee;
+ addLog(f,type,amount,fee,0);
+ render();
+}
+
+function sellAll(type){
+ let f=funds[selected];
+ if(f.units<=0){
+  alert("目前沒有持有單位");
+  return;
+ }
+ let gross=f.units*f.price;
+ let fee=commission(gross);
+ let tax=gross*CONFIG.tax;
+ let net=gross-fee-tax;
+ f.cash+=net;
+ f.units=0;
+ f.avgCost=0;
+ f.totalFees+=fee;
+ f.totalTax+=tax;
+ addLog(f,type,gross,fee,tax);
+ render();
+}
+
+function toggleDCA(){
+ dcaOn=!dcaOn;
+ document.getElementById("dcaStatus").textContent=
+ dcaOn?"定期定額：已啟動，將依設定週期自動投入選定基金。"
+ :"定期定額：已停止";
+}
+
+function advance(customDays){
+ let n=customDays||Number(document.getElementById("days").value);
+ for(let x=0;x<n;x++){
+  day++;
+  // 所有基金共享同一市場因子，避免比較時行情不一致
+  let market=normalRandom();
+  for(let f of funds){
+   let individual=normalRandom();
+   let stockFactor=f.stock;
+   let bondFactor=1-stockFactor;
+
+   let dailyReturn=
+    market*f.vol*stockFactor+
+    individual*f.vol*0.45+
+    f.drift-
+    f.fee/CONFIG.tradingDays+
+    bondFactor*0.000015;
+
+   // 限制單日模擬波動，避免極端數值
+   dailyReturn=Math.max(-0.15,Math.min(0.15,dailyReturn));
+   f.price*=1+dailyReturn;
+
+   // 定期定額：依選定基金與設定週期投入
+   if(dcaOn && f===funds[selected]){
+    let frequency=Number(document.getElementById("frequency").value);
+    if(day%frequency===0){
+     let amount=Number(document.getElementById("amount").value);
+     let fee=commission(amount);
+     if(amount+fee<=f.cash){
+      let units=(amount-fee)/f.price;
+      f.avgCost=(f.avgCost*f.units+amount)/(f.units+units);
+      f.units+=units;
+      f.cash-=amount+fee;
+      f.totalFees+=fee;
+      f.totalBuys+=amount+fee;
+      addLog(f,"定期定額",amount,fee,0);
+     }
+    }
+   }
+
+   // 停損、停利自動檢查
+   if(f.units>0){
+    let change=f.price/f.avgCost-1;
+    let loss=Number(document.getElementById("stopLoss").value)/100;
+    let gain=Number(document.getElementById("takeProfit").value)/100;
+
+    if(change<=-loss){
+     autoSell(f,"自動停損");
+    }else if(change>=gain){
+     autoSell(f,"自動停利");
+    }
+   }
+
+   let value=asset(f);
+   f.peak=Math.max(f.peak,value);
+   f.maxDD=Math.max(f.maxDD,(f.peak-value)/f.peak);
+   f.history.push(value);
+   if(f.history.length>2000)f.history.shift();
+  }
+ }
+ render();
+}
+
+function autoSell(f,type){
+ let gross=f.units*f.price;
+ let fee=commission(gross);
+ let tax=gross*CONFIG.tax;
+ f.cash+=gross-fee-tax;
+ f.units=0;
+ f.avgCost=0;
+ f.totalFees+=fee;
+ f.totalTax+=tax;
+ addLog(f,type,gross,fee,tax);
+}
+
+function normalRandom(){
+ // Box-Muller常態隨機數
+ let u=0,v=0;
+ while(u===0)u=Math.random();
+ while(v===0)v=Math.random();
+ return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+function renderStats(){
+ let f=funds[selected];
+ let value=asset(f);
+ let profit=value-CONFIG.initialCash;
+ document.getElementById("selectedName").textContent=
+ "目前選擇："+f.name+"基金｜模擬第 "+day+" 天";
+ document.getElementById("totalValue").textContent=money(value);
+ let p=document.getElementById("profit");
+ p.textContent=(profit>=0?"+":"")+money(profit);
+ p.className=profit>=0?"green":"red";
+ let r=document.getElementById("return");
+ r.textContent=pct(profit/CONFIG.initialCash);
+ r.className=profit>=0?"green":"red";
+ document.getElementById("fees").textContent=
+ money(f.totalFees+f.totalTax);
+}
+
+function renderComparison(){
+ document.getElementById("comparison").innerHTML=funds.map(f=>{
+  let value=asset(f);
+  let profit=value-CONFIG.initialCash;
+  return `<tr>
+  <td>${f.name}</td>
+  <td>${money(f.cash)}</td>
+  <td>${money(f.units*f.price)}</td>
+  <td>${money(value)}</td>
+  <td class="${profit>=0?'green':'red'}">${money(profit)}</td>
+  <td>${pct(profit/CONFIG.initialCash)}</td>
+  <td class="red">${pct(f.maxDD)}</td>
+  </tr>`;
+ }).join("");
+}
+
+function renderLogs(){
+ document.getElementById("logs").innerHTML=logs.slice(0,60).map(l=>
+ `<tr>
+ <td>第${l.day}天</td>
+ <td>${l.fund}</td>
+ <td>${l.type}</td>
+ <td>${money(l.amount)}</td>
+ <td>${money(l.fee)}</td>
+ <td>${money(l.tax)}</td>
+ </tr>`
+ ).join("");
+}
+
+function drawChart(){
+ let canvas=document.getElementById("chart");
+ let ctx=canvas.getContext("2d");
+ let rect=canvas.getBoundingClientRect();
+ let ratio=window.devicePixelRatio||1;
+ canvas.width=rect.width*ratio;
+ canvas.height=230*ratio;
+ ctx.scale(ratio,ratio);
+ let w=rect.width,h=230;
+ ctx.clearRect(0,0,w,h);
+
+ let history=funds[selected].history;
+ if(history.length<2)return;
+ let min=Math.min(...history)*0.98;
+ let max=Math.max(...history)*1.02;
+ if(max===min)max=min+1;
+
+ ctx.strokeStyle="#49cbb4";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ history.forEach((v,i)=>{
+  let x=i/(history.length-1)*w;
+  let y=h-10-(v-min)/(max-min)*(h-30);
+  if(i===0)ctx.moveTo(x,y);
+  else ctx.lineTo(x,y);
+ });
+ ctx.stroke();
+
+ ctx.fillStyle="#9fb1c9";
+ ctx.font="11px Arial";
+ ctx.fillText(money(max),4,14);
+ ctx.fillText(money(min),4,h-5);
+}
+
+function render(){
+ renderFunds();
+ renderStats();
+ renderComparison();
+ renderLogs();
+ drawChart();
+}
+
+function resetAll(){
+ if(!confirm("確定清除所有模擬紀錄並重新開始？"))return;
+ day=0;logs=[];dcaOn=false;selected=0;
+ createFunds();
+ document.getElementById("dcaStatus").textContent=
+ "定期定額：尚未啟動";
+ render();
+}
+
+definitions.forEach((f,i)=>{
+ let option=document.createElement("option");
+ option.value=i;
+ option.textContent=f.name+"基金";
+ document.getElementById("fundSelect").appendChild(option);
+});
+document.getElementById("fundSelect").onchange=e=>{
+ selectFund(Number(e.target.value));
+};
+createFunds();
+render();
+window.addEventListener("resize",drawChart);
+</script>
+</body>
+</html>
