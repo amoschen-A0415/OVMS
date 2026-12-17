@@ -1,0 +1,9 @@
+{
+  "name": "安得烈公務車管理系統（RFV-5116）",
+  "short_name": "公務車登記",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1d4ed8",
+  "icons": []
+}
