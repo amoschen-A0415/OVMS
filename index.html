@@ -718,9 +718,8 @@
   </div>
 
   <script>
-    // ====== 請填入你的設定 ======
-    const GAS_API_URL = 'https://script.google.com/macros/s/請替換為你的部署ID/exec';
-    const GOOGLE_CLIENT_ID = '請替換為你的_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com';
+    const GAS_API_URL = 'https://script.google.com/a/macros/chaca.org.tw/s/AKfycbx6e13R_i9bv0cxC-s57TPnIbXfhPeeN6PsGWfVhuT6-qQQ0P3oF6uKYNi_3sF232-Fww/exec';
+    const GOOGLE_CLIENT_ID = '266279360132-62h1mub3on87h45kf3o48jhrobgfiejn.apps.googleusercontent.com';
     const ALLOWED_DOMAIN = 'chaca.org.tw';
     const DEFAULT_CAR_NO = 'RFV-5116';
 
@@ -735,10 +734,10 @@
     const IDB_VERSION = 1;
     const STORE_QUEUE = 'syncQueue';
 
-    let authSession = null; // { idToken, email, name, exp }
+    let authSession = null;
     let serverCache = { defaults: { mileage: 0, fuel: 4 }, records: [] };
-    let localActiveTrip = null; // 該裝置目前尚未還車的出車單
-    let pendingQueue = []; // 待上傳動作清單
+    let localActiveTrip = null;
+    let pendingQueue = [];
     let compressedPhoto = null;
     let isSyncing = false;
 
@@ -794,7 +793,6 @@
       }
     }
 
-    // ====== IndexedDB 封裝 ======
     let dbInstance = null;
     function openIDB() {
       return new Promise((resolve, reject) => {
@@ -846,7 +844,6 @@
       });
     }
 
-    // ====== 本機狀態載入與保存 ======
     function loadLocalStates() {
       try {
         const rawAuth = localStorage.getItem(LS_KEYS.AUTH);
@@ -884,7 +881,6 @@
       document.getElementById('lastSyncText').textContent = `上次同步：${nowStr}`;
     }
 
-    // ====== Google 登入 (@chaca.org.tw) ======
     function showLoginScreen() {
       document.getElementById('loadingBox').classList.add('hidden');
       document.getElementById('mainApp').classList.add('hidden');
@@ -985,7 +981,6 @@
       applyStateToUI();
     }
 
-    // ====== 畫面渲染與表單邏輯 ======
     function initFuelOptions(selectId) {
       const select = document.getElementById(selectId);
       select.innerHTML = '<option value="">請選擇油量格數</option>';
@@ -1027,7 +1022,6 @@
     function applyStateToUI() {
       const defaults = serverCache.defaults || { mileage: 0, fuel: 4 };
 
-      // 出車表單預設值
       document.getElementById('depMileage').value = defaults.mileage;
       document.getElementById('depMileageHint').textContent = `基準還車里程：${defaults.mileage} km`;
       document.getElementById('depFuel').value = String(defaults.fuel);
@@ -1041,8 +1035,6 @@
       const activeTripInfo = document.getElementById('activeTripInfo');
       const returnForm = document.getElementById('returnForm');
 
-      // 依「出車還車為同一人，多位同仁各自使用自己裝置」：
-      // 本裝置若有 localActiveTrip，代表本裝置使用者正在出車中，須先還車才能再出車。
       if (localActiveTrip) {
         badge.textContent = '本機出車中';
         badge.className = 'status-pill pill-active';
@@ -1133,7 +1125,6 @@
       reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
-          // 離線暫存用：限制最長邊 1024px、品質 0.72，兼顧清晰度與本機儲存空間
           const maxSide = 1024;
           let { width, height } = img;
           if (width > maxSide || height > maxSide) {
@@ -1165,7 +1156,6 @@
       reader.readAsDataURL(file);
     }
 
-    // ====== 離線優先：出車與還車寫入本機佇列 ======
     async function handleDepartSubmit(event) {
       event.preventDefault();
       if (localActiveTrip) {
@@ -1310,7 +1300,6 @@
         }
       });
 
-      // 更新本機基準里程/油量，並清除本機進行中出車
       serverCache.defaults = { mileage: retMileage, fuel: retFuel };
       localActiveTrip = null;
       saveLocalActiveTrip();
@@ -1335,7 +1324,6 @@
       document.getElementById('syncNowBtn').disabled = pendingQueue.length === 0 || !navigator.onLine || isSyncing;
     }
 
-    // ====== 上傳待同步佇列至 GAS ======
     async function syncPendingQueue() {
       if (!navigator.onLine || isSyncing) return;
       pendingQueue = await idbGetAllQueue();
@@ -1412,7 +1400,6 @@
       }
     }
 
-    // Apps Script Web App 跨網域呼叫（使用 text/plain 避免預檢請求阻擋）
     async function callGasApi(bodyObj) {
       const resp = await fetch(GAS_API_URL, {
         method: 'POST',
@@ -1423,7 +1410,6 @@
       return JSON.parse(text);
     }
 
-    // ====== 統計與明細（合併雲端快取 + 本機待上傳還車快照） ======
     function clearFilters() {
       document.getElementById('filterMonth').value = '';
       document.getElementById('filterKeyword').value = '';
