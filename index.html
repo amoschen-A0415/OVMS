@@ -498,7 +498,7 @@
           <span id="lastSyncText" class="hint" style="margin-left: 8px;">尚未同步</span>
         </div>
         <div class="sync-actions">
-          <button type="button" id="syncNowBtn" class="btn-sm btn-sync" onclick="syncPendingQueue()">立即上傳</button>
+          <button type="button" id="syncNowBtn" class="btn-sm btn-sync" onclick="syncPendingQueue(true)">立即上傳</button>
           <button type="button" id="refreshServerBtn" class="btn-sm btn-ghost" onclick="refreshFromServer(true)">更新雲端資料</button>
         </div>
       </div>
@@ -521,11 +521,11 @@
         <form id="departForm" onsubmit="handleDepartSubmit(event)">
           <div class="form-grid">
             <div>
-              <label>出車日期</label>
+              <label>出車日期（送出時自動記錄）</label>
               <input type="text" id="depDateDisplay" readonly />
             </div>
             <div>
-              <label>出車時間</label>
+              <label>出車時間（送出時自動記錄）</label>
               <input type="text" id="depTimeDisplay" readonly />
             </div>
             <div class="full">
@@ -594,11 +594,11 @@
         <form id="returnForm" onsubmit="handleReturnSubmit(event)">
           <div class="form-grid">
             <div>
-              <label>還車日期</label>
+              <label>還車日期（送出時自動記錄）</label>
               <input type="text" id="retDateDisplay" readonly />
             </div>
             <div>
-              <label>還車時間</label>
+              <label>還車時間（送出時自動記錄）</label>
               <input type="text" id="retTimeDisplay" readonly />
             </div>
             <div class="full">
@@ -740,6 +740,7 @@
     let pendingQueue = [];
     let compressedPhoto = null;
     let isSyncing = false;
+    let lastAutoSyncAt = 0;
 
     document.addEventListener('DOMContentLoaded', async () => {
       registerServiceWorker();
@@ -751,28 +752,53 @@
 
       window.addEventListener('online', async () => {
         updateNetworkBadge();
-        showGlobalNotice('已恢復網路連線，正在自動上傳本機紀錄...', 'info');
-        await syncPendingQueue();
+        showGlobalNotice('已恢復網路連線，正在自動上傳與下載雲端資料...', 'info');
+        await autoSyncAndDownload(false);
       });
+
       window.addEventListener('offline', () => {
         updateNetworkBadge();
         showGlobalNotice('目前處於離線狀態，出車與還車紀錄將安全保存在本機。', 'warning');
+      });
+
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible') {
+          updateClockAndDateFields();
+          updateNetworkBadge();
+          if (navigator.onLine && isAuthorizedSession()) {
+            await autoSyncAndDownload(false);
+          }
+        }
       });
 
       await openIDB();
       loadLocalStates();
       await refreshQueueCount();
 
-      if (authSession && authSession.email && authSession.email.endsWith('@' + ALLOWED_DOMAIN)) {
+      if (isAuthorizedSession()) {
         enterApp();
         if (navigator.onLine) {
-          await syncPendingQueue();
-          await refreshFromServer(false);
+          await autoSyncAndDownload(true);
         }
       } else {
         showLoginScreen();
       }
     });
+
+    function isAuthorizedSession() {
+      return Boolean(authSession && authSession.email && authSession.email.endsWith('@' + ALLOWED_DOMAIN));
+    }
+
+    async function autoSyncAndDownload(isInitialOpen) {
+      const now = Date.now();
+      if (!isInitialOpen && now - lastAutoSyncAt < 8000) return;
+      lastAutoSyncAt = now;
+
+      if (pendingQueue.length > 0) {
+        await syncPendingQueue(false);
+      }
+      await refreshFromServer(false);
+    }
 
     function registerServiceWorker() {
       if ('serviceWorker' in navigator) {
@@ -946,8 +972,7 @@
         enterApp();
 
         if (navigator.onLine) {
-          await syncPendingQueue();
-          await refreshFromServer(false);
+          await autoSyncAndDownload(true);
         }
       } catch (err) {
         showGlobalNotice('登入資訊解析失敗：' + err.message, 'danger');
@@ -992,25 +1017,27 @@
       }
     }
 
-    function formatNowDisplay(now) {
+    function extractDateAndTime(now) {
       const yyyy = now.getFullYear();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const dd = String(now.getDate()).padStart(2, '0');
       const hh = String(now.getHours()).padStart(2, '0');
       const min = String(now.getMinutes()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      return {
+        dateStr: `${yyyy}-${mm}-${dd}`,
+        timeStr: `${hh}:${min}`,
+        compactStamp: `${yyyy}${mm}${dd}-${hh}${min}${ss}`
+      };
+    }
+
+    function formatNowDisplay(now) {
+      const { dateStr, timeStr } = extractDateAndTime(now);
+      return `${dateStr} ${timeStr}`;
     }
 
     function updateClockAndDateFields() {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const hh = String(now.getHours()).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-
-      const dateStr = `${yyyy}-${mm}-${dd}`;
-      const timeStr = `${hh}:${min}`;
+      const { dateStr, timeStr } = extractDateAndTime(new Date());
 
       document.getElementById('liveClock').textContent = `${dateStr} ${timeStr}`;
       document.getElementById('depDateDisplay').value = dateStr;
@@ -1182,17 +1209,12 @@
         return;
       }
 
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const hh = String(now.getHours()).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
+      // 依按下出車按鈕的當下時間建立紀錄
+      const { dateStr: depDate, timeStr: depTime, compactStamp } = extractDateAndTime(new Date());
+      document.getElementById('depDateDisplay').value = depDate;
+      document.getElementById('depTimeDisplay').value = depTime;
 
-      const tripId = `TRIP-${yyyy}${mm}${dd}-${hh}${min}${ss}-${Math.floor(Math.random() * 1000)}`;
-      const depDate = `${yyyy}-${mm}-${dd}`;
-      const depTime = `${hh}:${min}`;
+      const tripId = `TRIP-${compactStamp}-${Math.floor(Math.random() * 1000)}`;
 
       const depPayload = {
         id: tripId,
@@ -1225,10 +1247,10 @@
       document.getElementById('depDriverName').value = authSession.name;
 
       applyStateToUI();
-      showGlobalNotice('出車紀錄已記錄在本機！有網路時將自動上傳。', 'success');
+      showGlobalNotice(`出車紀錄已記錄在本機（出車時間：${depDate} ${depTime}）！有網路時將自動上傳。`, 'success');
 
       if (navigator.onLine) {
-        await syncPendingQueue();
+        await syncPendingQueue(false);
       }
     }
 
@@ -1251,14 +1273,10 @@
       const fuelCost = Number(document.getElementById('retFuelCost').value || 0);
       const returnerName = document.getElementById('retDriverName').value.trim() || authSession.name;
 
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const hh = String(now.getHours()).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-      const retDate = `${yyyy}-${mm}-${dd}`;
-      const retTime = `${hh}:${min}`;
+      // 依按下還車按鈕的當下時間建立紀錄
+      const { dateStr: retDate, timeStr: retTime } = extractDateAndTime(new Date());
+      document.getElementById('retDateDisplay').value = retDate;
+      document.getElementById('retTimeDisplay').value = retTime;
 
       const activeCopy = { ...localActiveTrip };
       const retPayload = {
@@ -1311,10 +1329,10 @@
       compressedPhoto = null;
 
       applyStateToUI();
-      showGlobalNotice(`還車紀錄已記錄在本機（本次行駛 ${retMileage - activeCopy.depMileage} 公里）！有網路時將自動上傳。`, 'success');
+      showGlobalNotice(`還車紀錄已記錄在本機（還車時間：${retDate} ${retTime}，本次行駛 ${retMileage - activeCopy.depMileage} 公里）！有網路時將自動上傳。`, 'success');
 
       if (navigator.onLine) {
-        await syncPendingQueue();
+        await syncPendingQueue(false);
       }
     }
 
@@ -1324,11 +1342,12 @@
       document.getElementById('syncNowBtn').disabled = pendingQueue.length === 0 || !navigator.onLine || isSyncing;
     }
 
-    async function syncPendingQueue() {
+    async function syncPendingQueue(showToast = false) {
       if (!navigator.onLine || isSyncing) return;
       pendingQueue = await idbGetAllQueue();
       if (pendingQueue.length === 0) {
         await refreshQueueCount();
+        if (showToast) showGlobalNotice('目前沒有待上傳的本機紀錄。', 'info');
         return;
       }
 
@@ -1361,18 +1380,14 @@
       await refreshQueueCount();
 
       if (uploadedCount > 0) {
-        showGlobalNotice(`已成功上傳 ${uploadedCount} 筆紀錄至雲端！`, 'success');
-        await refreshFromServer(false);
+        showGlobalNotice(`已自動上傳 ${uploadedCount} 筆紀錄至雲端！`, 'success');
       }
     }
 
-    async function refreshFromServer(showToast = true) {
+    async function refreshFromServer(showToast = false) {
       if (!navigator.onLine) {
         if (showToast) showGlobalNotice('目前離線中，無法重新抓取雲端資料。', 'warning');
         return;
-      }
-      if (pendingQueue.length > 0) {
-        await syncPendingQueue();
       }
 
       try {
