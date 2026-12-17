@@ -1,1585 +1,1543 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>給我咬一口 — 互動繪本與 QR 角色控制器</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap');
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>安得烈公務車管理系統（RFV-5116）</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-light: #eff6ff;
+      --success: #15803d;
+      --success-light: #f0fdf4;
+      --warning: #b45309;
+      --warning-light: #fffbeb;
+      --danger: #b91c1c;
+      --danger-light: #fef2f2;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
 
-        :root {
-            --bg-cream: #FFFDF7;
-            --bg-grid: #E2E8F0;
-            --ink-main: #1E293B;
-        }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        body {
-            font-family: 'Noto Sans TC', 'Inter', sans-serif;
-            background-color: #EEF2F6;
-            background-image:
-                radial-gradient(#CBD5E1 1.5px, transparent 1.5px),
-                radial-gradient(#CBD5E1 1.5px, #EEF2F6 1.5px);
-            background-size: 32px 32px;
-            background-position: 0 0, 16px 16px;
-            color: var(--ink-main);
-            user-select: none;
-            overflow-x: hidden;
-        }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding-bottom: 56px;
+    }
 
-        #qrcode canvas,
-        #qrcode img {
-            margin: 0 auto;
-            display: block;
-            max-width: 100%;
-            height: auto;
-            border-radius: 12px;
-        }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 16px;
+    }
 
-        .storybook-card {
-            box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 4px 0 rgba(37, 99, 235, 0.22);
-        }
+    .header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(29, 78, 216, 0.18);
+    }
 
-        .tactile-btn {
-            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.24);
-            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
-        }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
 
-        .tactile-btn:hover {
-            filter: brightness(1.04);
-        }
+    .header-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
 
-        .tactile-btn:active {
-            transform: translateY(3px);
-            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.24);
-        }
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
 
-        @keyframes floatBounce {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-9px) rotate(1.5deg); }
-        }
+    .badge-offline {
+      background: rgba(251, 191, 36, 0.25);
+      border-color: rgba(253, 230, 138, 0.6);
+      color: #fef3c7;
+    }
 
-        @keyframes chompMouth {
-            0%, 100% { transform: scale(1) rotate(0deg); }
-            25% { transform: scale(1.14, 0.9) rotate(-4deg); }
-            50% { transform: scale(0.92, 1.12) rotate(4deg); }
-            75% { transform: scale(1.1, 0.95) rotate(-2deg); }
-        }
+    .badge-online {
+      background: rgba(74, 222, 128, 0.22);
+      border-color: rgba(187, 247, 138, 0.55);
+      color: #dcfce7;
+    }
 
-        @keyframes shakeDeny {
-            0%, 100% { transform: translateX(0) rotate(0deg); }
-            20% { transform: translateX(-10px) rotate(-5deg); }
-            40% { transform: translateX(10px) rotate(5deg); }
-            60% { transform: translateX(-8px) rotate(-3deg); }
-            80% { transform: translateX(8px) rotate(3deg); }
-        }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+    }
 
-        @keyframes popBubble {
-            0% { opacity: 0; transform: translateY(10px) scale(0.85); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
+    .user-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 16px;
+      font-size: 13.5px;
+      background: rgba(15, 23, 42, 0.22);
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
 
-        .anim-idle {
-            animation: floatBounce 2.8s ease-in-out infinite;
-        }
+    .user-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
 
-        .anim-bite {
-            animation: chompMouth 0.55s ease-in-out 2;
-        }
+    .sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
 
-        .anim-shake {
-            animation: shakeDeny 0.6s ease-in-out;
-        }
+    .sync-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
-        .anim-bubble {
-            animation: popBubble 0.25s ease-out forwards;
-        }
+    .btn-sm {
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
 
-        .stage-frame {
-            background: linear-gradient(180deg, #FFFDF9 0%, #F8FAFC 76%, #DCFCE7 76%, #BBF7D0 100%);
-            border: 4px solid #334155;
-            box-shadow: inset 0 0 0 4px #FFFFFF, 0 10px 25px rgba(15, 23, 42, 0.12);
-        }
+    .btn-sync {
+      background: var(--primary);
+      color: #fff;
+    }
 
-        .custom-scroll::-webkit-scrollbar {
-            width: 7px;
-            height: 7px;
-        }
+    .btn-ghost {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
 
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: #CBD5E1;
-            border-radius: 9999px;
-        }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
 
-        .custom-scroll::-webkit-scrollbar-thumb:hover {
-            background: #94A3B8;
-        }
-    </style>
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 12px 8px;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 3px 10px rgba(29, 78, 216, 0.2);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="month"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    input[readonly] {
+      background: #f8fafc;
+      color: #475569;
+    }
+
+    textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .alert-info {
+      background: var(--primary-light);
+      color: #1e3a8a;
+      border: 1px solid #bfdbfe;
+    }
+
+    .alert-success {
+      background: var(--success-light);
+      color: var(--success);
+      border: 1px solid #bbf7d0;
+    }
+
+    .alert-warning {
+      background: var(--warning-light);
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+
+    .alert-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .check-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 14.5px;
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .photo-preview {
+      margin-top: 10px;
+      max-width: 260px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+      flex: 0 0 auto;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .summary-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-top: 2px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pill-active {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .pill-done {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill-pending {
+      background: #e0e7ff;
+      color: #1e40af;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .loading-overlay {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .summary-box {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
-<body class="min-h-screen w-full flex flex-col justify-between">
-
-    <!-- 頂部導覽與狀態列（大螢幕 / 主畫面） -->
-    <header id="main-header" class="w-full px-4 md:px-6 py-3 border-b-2 border-blue-200 bg-white/95 backdrop-blur-md flex flex-wrap justify-between items-center gap-2 z-20 shadow-sm">
-        <div class="flex items-center gap-3">
-            <span class="text-3xl md:text-4xl">🐶</span>
-            <div>
-                <h1 class="text-xl md:text-3xl font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-rose-600 via-amber-600 to-blue-700">
-                    給我咬一口 — 互動繪本
-                </h1>
-                <p class="text-xs font-bold text-slate-500">
-                    圖文：黃郁欽、陶樂蒂（親子天下）｜安得烈分享關懷宣導互動版
-                </p>
-            </div>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-top">
+        <h1>社團法人中華安得烈慈善協會 公務車使用登記</h1>
+        <div class="header-badges">
+          <span class="badge">車號：RFV-5116</span>
+          <span id="netBadge" class="badge badge-online">連線中</span>
         </div>
-
-        <div class="flex items-center gap-2 flex-wrap">
-            <span id="badge-qr-status" class="px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-slate-100 border-2 border-slate-300 text-slate-700">
-                📱 QR 控制器：初始化中...
-            </span>
-            <span id="badge-active-char" class="px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-amber-50 border-2 border-amber-400 text-amber-900">
-                🎭 控制角色：主角（飢餓小動物）
-            </span>
-            <span id="badge-tts-status" class="px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-emerald-50 border-2 border-emerald-400 text-emerald-800">
-                🗣️ 口語說明：開啟中
-            </span>
-            <button type="button" onclick="toggleSimControllerDrawer()" class="tactile-btn px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-black bg-indigo-600 text-white border-2 border-indigo-900 cursor-pointer">
-                🎮 模擬手機控制器
-            </button>
+      </div>
+      <div class="user-bar">
+        <div class="user-meta">
+          <div>登入人員：<strong id="userName">尚未登入</strong></div>
+          <div>帳號：<span id="userEmail">-</span></div>
+          <div>時間：<span id="liveClock">--</span></div>
         </div>
-    </header>
-
-    <!-- 大螢幕主舞台 -->
-    <main id="host-main" class="flex-grow w-full max-w-[1440px] mx-auto p-3 md:p-5 flex flex-col gap-4">
-
-        <!-- 頂部模式切換與快速操作列 -->
-        <div class="bg-white/95 border-2 border-blue-200 rounded-2xl p-3 md:px-5 storybook-card flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2 flex-wrap">
-                <button id="tab-mode-theater" type="button" onclick="switchViewMode('theater')" class="tactile-btn px-4 py-2 rounded-xl font-black text-sm md:text-base bg-gradient-to-r from-rose-500 to-amber-500 text-white border-2 border-amber-700 cursor-pointer">
-                    🎭 角色互動劇場模式
-                </button>
-                <button id="tab-mode-pages" type="button" onclick="switchViewMode('pages')" class="tactile-btn px-4 py-2 rounded-xl font-black text-sm md:text-base bg-white text-slate-800 border-2 border-slate-300 hover:border-blue-400 cursor-pointer">
-                    📖 完整 37 頁繪本分鏡
-                </button>
-                <button id="tab-mode-qr" type="button" onclick="switchViewMode('qr')" class="tactile-btn px-4 py-2 rounded-xl font-black text-sm md:text-base bg-white text-slate-800 border-2 border-slate-300 hover:border-teal-400 cursor-pointer">
-                    📲 手機 QR 掃碼專區
-                </button>
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="speakCurrentScene(true)" class="tactile-btn px-3.5 py-2 rounded-xl text-xs md:text-sm font-black bg-teal-600 text-white border-2 border-teal-900 cursor-pointer">
-                    🗣️ 朗讀口語說明
-                </button>
-                <button id="btn-toggle-tts" type="button" onclick="toggleTtsEnabled()" class="tactile-btn px-3.5 py-2 rounded-xl text-xs md:text-sm font-black bg-emerald-100 text-emerald-900 border-2 border-emerald-400 cursor-pointer">
-                    🔊 自動口語：開
-                </button>
-                <button id="btn-toggle-phonetic" type="button" onclick="togglePhoneticHint()" class="tactile-btn px-3.5 py-2 rounded-xl text-xs md:text-sm font-black bg-amber-100 text-amber-900 border-2 border-amber-400 cursor-pointer">
-                    🔤 繪本旁白註解：開
-                </button>
-                <select id="tts-rate-select" onchange="updateTtsRate(this.value)" class="px-2.5 py-2 rounded-xl text-xs md:text-sm font-black bg-slate-100 border-2 border-slate-300 text-slate-800 cursor-pointer">
-                    <option value="0.85">🐢 慢速（0.85x）</option>
-                    <option value="1.0" selected>🐇 標準（1.0x）</option>
-                    <option value="1.2">⚡ 活潑（1.2x）</option>
-                </select>
-            </div>
-        </div>
-
-        <!-- 區塊 A：角色互動劇場模式（預設） -->
-        <section id="panel-theater" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <!-- 左側：角色選擇與 QR 掃碼卡片 -->
-            <div class="lg:col-span-4 flex flex-col gap-4">
-                <!-- 角色切換卡片 -->
-                <div class="bg-white/95 border-2 border-blue-200 rounded-3xl p-4 storybook-card space-y-3">
-                    <div class="flex items-center justify-between border-b-2 border-slate-100 pb-2">
-                        <h2 class="text-lg md:text-xl font-black text-blue-900">🐾 選擇控制角色</h2>
-                        <span class="text-xs font-black px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">5 位角色</span>
-                    </div>
-                    <div id="host-character-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"></div>
-                </div>
-
-                <!-- QR Code 掃碼控制器卡片 -->
-                <div class="bg-white/95 border-2 border-teal-200 rounded-3xl p-4 storybook-card flex flex-col items-center text-center space-y-2.5">
-                    <div class="px-3.5 py-1 rounded-full bg-teal-50 border border-teal-300 text-teal-900 font-black text-xs md:text-sm">
-                        📱 手機掃碼控制每個角色
-                    </div>
-                    <div class="p-3 bg-gradient-to-br from-rose-500 via-amber-500 to-blue-600 rounded-2xl shadow-md">
-                        <div id="qrcode" class="bg-white p-2.5 rounded-xl"></div>
-                    </div>
-                    <div id="connected-controllers-box" class="w-full text-xs font-black text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2">
-                        已連線手機控制器：0 台
-                    </div>
-                    <p id="join-url-preview" class="text-[11px] text-slate-400 break-all max-w-full"></p>
-                </div>
-            </div>
-
-            <!-- 右側：互動舞台、動作遙控與口語導覽 -->
-            <div class="lg:col-span-8 flex flex-col gap-4">
-                <div class="bg-white/95 border-2 border-amber-300 rounded-3xl p-4 md:p-6 storybook-card flex flex-col justify-between gap-4">
-                    <!-- 場景資訊列 -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-100 pb-3">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span id="stage-page-badge" class="px-3.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 font-black text-sm">
-                                第 1 頁 / 共 37 頁
-                            </span>
-                            <span id="stage-scene-title" class="text-lg md:text-2xl font-black text-slate-900">
-                                肚子餓了，到處找東西吃！
-                            </span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="prevStoryScene()" class="tactile-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 font-black text-sm cursor-pointer">
-                                ◀ 上一段
-                            </button>
-                            <button type="button" onclick="nextStoryScene()" class="tactile-btn px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white border border-blue-900 font-black text-sm cursor-pointer">
-                                下一段 ▶
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 視覺互動舞台 -->
-                    <div id="interactive-stage" class="stage-frame relative w-full min-h-[290px] md:min-h-[340px] rounded-2xl p-4 md:p-6 flex flex-col justify-between overflow-hidden">
-                        <!-- 食物與分享狀態列 -->
-                        <div class="flex flex-wrap items-center justify-between gap-2 z-10">
-                            <div id="stage-food-tray" class="flex items-center gap-2 bg-white/90 px-3.5 py-1.5 rounded-full border-2 border-amber-300 shadow-sm text-xs md:text-sm font-black text-slate-800">
-                                <span>🍌 香蕉</span>
-                                <span>🍊 橘子</span>
-                                <span>🍉 西瓜</span>
-                                <span>🍐 梨子</span>
-                            </div>
-                            <span id="stage-action-toast" class="px-3.5 py-1.5 rounded-full bg-slate-900/85 text-amber-200 font-black text-xs md:text-sm">
-                                準備就緒，點選下方動作或用手機控制角色！
-                            </span>
-                        </div>
-
-                        <!-- 5 位角色舞台展示區 -->
-                        <div id="stage-characters-row" class="grid grid-cols-2 sm:grid-cols-5 gap-2 md:gap-3 items-end my-auto pt-6 z-10"></div>
-
-                        <!-- 繪本字幕與對話框 -->
-                        <div class="mt-4 bg-white/95 border-2 border-slate-800 rounded-2xl p-3.5 md:p-4 shadow-md z-10">
-                            <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                <div id="stage-dialogue-main" class="text-2xl md:text-4xl font-black text-rose-700 tracking-wide">
-                                    肚 子 餓 了 。
-                                </div>
-                                <span id="stage-speaker-tag" class="px-3 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
-                                    主角小動物
-                                </span>
-                            </div>
-                            <p id="stage-narration-text" class="mt-2 text-sm md:text-base font-bold text-slate-700 leading-relaxed">
-                                肚子咕嚕咕嚕叫，好想吃一口香甜的食物！跟著主角一起認識香蕉大猩猩、橘子蛇、西瓜鱷魚與梨子小老鼠吧！
-                            </p>
-                            <p id="stage-guidance-text" class="mt-1.5 text-xs md:text-sm font-black text-teal-800 bg-teal-50 border border-teal-200 rounded-xl px-3 py-1.5">
-                                💡 口語引導：問問小朋友或學生，「肚子餓的時候，我們可以怎麼好好說、怎麼分享食物呢？」
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- 目前選中角色的專屬動作控制列 -->
-                    <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div id="selected-char-control-title" class="font-black text-base md:text-lg text-slate-900">
-                                🎮 主角（飢餓小動物）專屬動作
-                            </div>
-                            <span class="text-xs font-bold text-slate-500">
-                                點擊動作會觸發角色動畫、音效與口語說明
-                            </span>
-                        </div>
-                        <div id="host-char-actions-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 區塊 B：完整 37 頁繪本分鏡與字幕導覽 -->
-        <section id="panel-pages" class="hidden bg-white/95 border-2 border-blue-200 rounded-3xl p-4 md:p-6 storybook-card space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-100 pb-3">
-                <div>
-                    <h2 class="text-xl md:text-2xl font-black text-blue-900">📖 《給我咬一口》完整 37 頁繪本分鏡與字幕</h2>
-                    <p class="text-xs md:text-sm font-bold text-slate-600 mt-0.5">
-                        點選任一頁即可跳轉至互動劇場、同步手機控制器並朗讀該頁口語說明
-                    </p>
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <button type="button" onclick="filterPages('all')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white cursor-pointer">全部 37 頁</button>
-                    <button type="button" onclick="filterPages('gorilla')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer">🍌 香蕉猩猩段</button>
-                    <button type="button" onclick="filterPages('snake')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-sky-100 text-sky-900 border border-sky-300 cursor-pointer">🍊 橘子蛇段</button>
-                    <button type="button" onclick="filterPages('croc')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300 cursor-pointer">🍉 西瓜鱷魚段</button>
-                    <button type="button" onclick="filterPages('mouse')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-purple-100 text-purple-900 border border-purple-300 cursor-pointer">🍐 梨子老鼠段</button>
-                </div>
-            </div>
-            <div id="pages-37-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[62vh] overflow-y-auto custom-scroll pr-1"></div>
-        </section>
-
-        <!-- 區塊 C：手機 QR 掃碼專區 -->
-        <section id="panel-qr" class="hidden bg-white/95 border-2 border-teal-200 rounded-3xl p-5 md:p-7 storybook-card">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div class="md:col-span-5 flex flex-col items-center text-center border-b-2 md:border-b-0 md:border-r-2 border-dashed border-slate-300 pb-5 md:pb-0 md:pr-6">
-                    <div class="px-4 py-1.5 rounded-full bg-teal-50 border-2 border-teal-300 text-teal-900 font-black text-sm md:text-base mb-3">
-                        📲 使用手機相機或 LINE 掃描 QR Code
-                    </div>
-                    <div class="p-4 bg-gradient-to-br from-rose-500 via-amber-500 to-blue-600 rounded-3xl shadow-xl">
-                        <div id="qrcode-large" class="bg-white p-3 rounded-2xl"></div>
-                    </div>
-                    <p id="join-url-preview-large" class="mt-3 text-xs text-slate-500 break-all max-w-sm"></p>
-                </div>
-                <div class="md:col-span-7 space-y-4">
-                    <h2 class="text-2xl md:text-3xl font-black text-slate-900">🎮 手機控制器使用說明</h2>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm font-bold text-slate-700">
-                        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4">
-                            <div class="font-black text-blue-900 text-base mb-1">1. 掃碼連線</div>
-                            手機開啟掃碼器掃描左側 QR Code，即可進入《給我咬一口》手機控制器，即時與大螢幕同步。
-                        </div>
-                        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
-                            <div class="font-black text-amber-900 text-base mb-1">2. 自由切換控制角色</div>
-                            在手機上點選「主角」、「藍毛大猩猩」、「紋理蛇」、「綠鱷魚」或「小老鼠」，每位角色都有專屬動作！
-                        </div>
-                        <div class="bg-teal-50 border-2 border-teal-200 rounded-2xl p-4">
-                            <div class="font-black text-teal-900 text-base mb-1">3. 手機輔助口語說明</div>
-                            手機端內建中文語音（Web Speech API）開關與「朗讀口語說明」按鍵，方便老師或家長邊操作邊導讀。
-                        </div>
-                        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
-                            <div class="font-black text-rose-900 text-base mb-1">4. 關懷飢餓與分享教育</div>
-                            結合繪本「肚子餓了、給我咬一口」與分享梨子的情節，引導孩子體會飢餓與分享的溫暖。
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- 模擬手機控制器抽屜（無第二支手機時可直接在大螢幕測試） -->
-    <aside id="sim-controller-drawer" class="hidden fixed bottom-4 right-4 z-40 w-[94vw] max-w-md bg-white border-4 border-indigo-600 rounded-3xl p-4 shadow-2xl space-y-3 max-h-[82vh] overflow-y-auto custom-scroll">
-        <div class="flex items-center justify-between border-b-2 border-slate-100 pb-2">
-            <span class="font-black text-indigo-900 text-base">🎮 模擬手機控制器（單機測試用）</span>
-            <button type="button" onclick="toggleSimControllerDrawer()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer">
-                ✕ 關閉
-            </button>
-        </div>
-        <div id="sim-controller-mount"></div>
-    </aside>
-
-    <!-- 手機端專屬控制器畫面（當網址帶 ?host=... 時顯示） -->
-    <div id="view-mobile-controller" class="hidden min-h-screen w-full bg-[#EEF2F6] p-3 md:p-4 flex-col gap-3 max-w-lg mx-auto">
-        <div class="bg-white rounded-3xl border-2 border-rose-300 p-4 shadow-sm text-center space-y-1">
-            <div class="flex items-center justify-center gap-2">
-                <span class="text-2xl">🐶</span>
-                <h1 class="text-xl font-black text-rose-700">給我咬一口 — 手機控制器</h1>
-            </div>
-            <p id="mobile-conn-status" class="text-xs font-black text-teal-700">
-                ⏳ 正在連線大螢幕...
-            </p>
-        </div>
-
-        <div id="mobile-controller-mount" class="flex flex-col gap-3"></div>
+        <button type="button" id="logoutBtn" class="btn-sm btn-ghost hidden" onclick="signOutUser()">切換帳號</button>
+      </div>
     </div>
 
-    <!-- 共用控制器渲染模板容器（供真實手機與模擬控制器共用） -->
-    <template id="controller-ui-template">
-        <div class="space-y-3">
-            <!-- 角色切換區 -->
-            <div class="bg-white rounded-2xl border-2 border-blue-200 p-3.5 space-y-2 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="font-black text-slate-900 text-sm">1. 選擇要控制的角色</span>
-                    <span data-role="ctrl-active-char-label" class="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-                        主角
-                    </span>
-                </div>
-                <div data-role="ctrl-char-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-            </div>
+    <div id="globalNotice" class="alert alert-info hidden"></div>
 
-            <!-- 角色動作遙控區 -->
-            <div class="bg-white rounded-2xl border-2 border-amber-300 p-3.5 space-y-2 shadow-sm">
-                <div class="font-black text-slate-900 text-sm">2. 觸發角色動作與台詞</div>
-                <div data-role="ctrl-action-buttons" class="grid grid-cols-2 gap-2"></div>
-            </div>
+    <!-- 登入區塊（僅限 @chaca.org.tw） -->
+    <div id="loginCard" class="card hidden">
+      <div class="card-title">
+        <span>Google 帳號驗證（@chaca.org.tw）</span>
+      </div>
+      <p style="margin-bottom: 14px; font-size: 14.5px; color: var(--muted);">
+        請使用您的 <strong>@chaca.org.tw</strong> Google 帳號登入。登入後系統會記住您的身分與最新車況，讓您在地下室無網路時也能順利出車與還車。
+      </p>
+      <div id="googleSignInBtn"></div>
+      <div id="offlineLoginHint" class="alert alert-warning hidden" style="margin-top: 14px;">
+        目前處於離線狀態。若您先前已在此裝置完成過 @chaca.org.tw 登入，系統將自動沿用您的本機登入快取。
+      </div>
+    </div>
 
-            <!-- 繪本頁數 / 場景快速切換 -->
-            <div class="bg-white rounded-2xl border-2 border-teal-200 p-3.5 space-y-2 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="font-black text-slate-900 text-sm">3. 繪本場景切換</span>
-                    <span data-role="ctrl-page-indicator" class="text-xs font-black text-teal-800">第 1 / 37 頁</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" data-role="btn-prev-scene" class="tactile-btn py-2.5 px-3 rounded-xl bg-slate-100 border-2 border-slate-300 font-black text-xs text-slate-800 cursor-pointer">
-                        ◀ 上一段場景
-                    </button>
-                    <button type="button" data-role="btn-next-scene" class="tactile-btn py-2.5 px-3 rounded-xl bg-blue-600 border-2 border-blue-900 font-black text-xs text-white cursor-pointer">
-                        下一段場景 ▶
-                    </button>
-                </div>
-            </div>
+    <div id="loadingBox" class="loading-overlay">正在初始化本機與公務車資料...</div>
 
-            <!-- 輔助口語說明（TTS）控制區 -->
-            <div class="bg-white rounded-2xl border-2 border-emerald-300 p-3.5 space-y-2.5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="font-black text-slate-900 text-sm">4. 輔助口語說明（語音導讀）</span>
-                    <button type="button" data-role="btn-toggle-speech" class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer">
-                        語音：開
-                    </button>
-                </div>
-                <button type="button" data-role="btn-speak-now" class="tactile-btn w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 border-2 border-emerald-900 font-black text-xs md:text-sm text-white cursor-pointer">
-                    🗣️ 朗讀目前角色與畫面口語說明
-                </button>
-                <div data-role="ctrl-spoken-preview" class="text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 leading-relaxed">
-                    口語說明預覽將顯示於此...
-                </div>
-            </div>
+    <div id="mainApp" class="hidden">
+      <div class="sync-bar">
+        <div>
+          待上傳佇列：<strong id="pendingCount">0</strong> 筆
+          <span id="lastSyncText" class="hint" style="margin-left: 8px;">尚未同步</span>
         </div>
-    </template>
+        <div class="sync-actions">
+          <button type="button" id="syncNowBtn" class="btn-sm btn-sync" onclick="syncPendingQueue()">立即上傳</button>
+          <button type="button" id="refreshServerBtn" class="btn-sm btn-ghost" onclick="refreshFromServer(true)">更新雲端資料</button>
+        </div>
+      </div>
 
-    <footer class="w-full px-4 py-2.5 text-center text-xs font-bold text-slate-500 bg-white/80 border-t border-slate-200">
-        《給我咬一口》互動繪本教學與宣導工具｜支援 PeerJS QR 掃碼手機控制與 Web Speech API 口語說明
-    </footer>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="depart" onclick="switchTab('depart')">出車</button>
+        <button type="button" class="tab-btn" data-tab="return" onclick="switchTab('return')">還車</button>
+        <button type="button" class="tab-btn" data-tab="stats" onclick="switchTab('stats')">統計</button>
+      </div>
 
-    <script>
-        /**
-         * 《給我咬一口》角色設定資料
-         * 對應繪本中主角小動物與各角色/食物互動的情節
-         */
-        const CHARACTERS = [
-            {
-                id: 'protagonist',
-                name: '主角（飢餓小動物）',
-                shortName: '主角',
-                emoji: '🐶',
-                foodEmoji: '😋',
-                accentBg: 'bg-amber-50',
-                accentBorder: 'border-amber-400',
-                badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
-                introSpeech: '我是肚子好餓的小動物！走到哪裡都好想吃一口香甜的食物，請問可以給我咬一口嗎？',
-                actions: [
-                    {
-                        id: 'hungry',
-                        label: '肚子餓了',
-                        emoji: '🤤',
-                        anim: 'anim-idle',
-                        say: '肚 子 餓 了 。',
-                        speech: '主角摸摸肚子說：肚子好餓喔！咕嚕咕嚕叫，好想吃東西呀！',
-                        sound: 'hungry'
-                    },
-                    {
-                        id: 'ask_bite',
-                        label: '喊「給我咬一口！」',
-                        emoji: '📢',
-                        anim: 'anim-bite',
-                        say: '給 我 咬 一 口 ！',
-                        speech: '主角張大眼睛大聲說：給我咬一口！拜託給我咬一口啦！',
-                        sound: 'bite'
-                    },
-                    {
-                        id: 'joke',
-                        label: '開玩笑眨眼',
-                        emoji: '😜',
-                        anim: 'anim-shake',
-                        say: '我 跟 他 開 玩 笑 的 啦 ～',
-                        speech: '主角俏皮地眨眨眼說：哈哈，我跟他開玩笑的啦！',
-                        sound: 'pop'
-                    },
-                    {
-                        id: 'eat_pear',
-                        label: '吃到梨子「啊～嗯！」',
-                        emoji: '🍐',
-                        anim: 'anim-bite',
-                        say: '啊 ～ 嗯 ！',
-                        speech: '主角咬了一口脆甜的綠色梨子，開心大喊：啊～嗯！好好吃喔！',
-                        sound: 'yummy'
-                    }
-                ]
-            },
-            {
-                id: 'gorilla',
-                name: '藍毛大猩猩（香蕉）',
-                shortName: '大猩猩',
-                emoji: '🦍',
-                foodEmoji: '🍌',
-                accentBg: 'bg-blue-50',
-                accentBorder: 'border-blue-400',
-                badgeClass: 'bg-blue-100 text-blue-900 border-blue-300',
-                introSpeech: '我是藍毛大猩猩，手裡拿著一根黃色大香蕉！',
-                actions: [
-                    {
-                        id: 'refuse',
-                        label: '說「不要！」',
-                        emoji: '🙅',
-                        anim: 'anim-shake',
-                        say: '不 要 ！',
-                        speech: '藍毛大猩猩抱緊黃色香蕉說：不要！這根香蕉是我的！',
-                        sound: 'deny'
-                    },
-                    {
-                        id: 'show_banana',
-                        label: '舉起黃香蕉',
-                        emoji: '🍌',
-                        anim: 'anim-idle',
-                        say: '黃 色 香 蕉 在 這 裡 ！',
-                        speech: '藍毛大猩猩舉起香甜的黃色香蕉，看起來好美味！',
-                        sound: 'pop'
-                    },
-                    {
-                        id: 'big_mouth',
-                        label: '張大嘴咬一口',
-                        emoji: '😮',
-                        anim: 'anim-bite',
-                        say: '啊 姆 啊 姆 ！',
-                        speech: '藍毛大猩猩張開大嘴巴，準備咬下香蕉！',
-                        sound: 'bite'
-                    },
-                    {
-                        id: 'share_banana',
-                        label: '分享香蕉',
-                        emoji: '🤝',
-                        anim: 'anim-idle',
-                        say: '好 啦 ， 分 你 一 口 ！',
-                        speech: '藍毛大猩猩笑著說：好啦，分你咬一口，大家一起分享最快樂！',
-                        sound: 'yummy'
-                    }
-                ]
-            },
-            {
-                id: 'snake',
-                name: '藍黃紋理蛇（橘子）',
-                shortName: '紋理蛇',
-                emoji: '🐍',
-                foodEmoji: '🍊',
-                accentBg: 'bg-sky-50',
-                accentBorder: 'border-sky-400',
-                badgeClass: 'bg-sky-100 text-sky-900 border-sky-300',
-                introSpeech: '我是藍黃花紋的蛇，身體纏繞在樹枝上，嘴裡咬著一顆橘子！',
-                actions: [
-                    {
-                        id: 'cant_bite',
-                        label: '說「咬不到！」',
-                        emoji: '😜',
-                        anim: 'anim-shake',
-                        say: '咬 不 到 ！ 咬 不 到 ！',
-                        speech: '藍黃紋理蛇扭動身體說：咬不到！咬不到！我在樹枝上呢！',
-                        sound: 'deny'
-                    },
-                    {
-                        id: 'wrap_branch',
-                        label: '纏繞樹枝',
-                        emoji: '🌿',
-                        anim: 'anim-idle',
-                        say: '纏 緊 緊 ～',
-                        speech: '紋理蛇把身體一圈圈纏繞在樹幹上，穩穩咬著橘子。',
-                        sound: 'pop'
-                    },
-                    {
-                        id: 'hold_orange',
-                        label: '咬著大橘子',
-                        emoji: '🍊',
-                        anim: 'anim-bite',
-                        say: '橘 子 好 香 甜 ！',
-                        speech: '紋理蛇嘴裡咬著圓滾滾的橘子，散發柑橘清香。',
-                        sound: 'bite'
-                    },
-                    {
-                        id: 'share_orange',
-                        label: '滾出橘子分享',
-                        emoji: '🧡',
-                        anim: 'anim-idle',
-                        say: '給 你 吃 橘 子 ！',
-                        speech: '紋理蛇把橘子遞過來，一起分享酸甜的橘子吧！',
-                        sound: 'yummy'
-                    }
-                ]
-            },
-            {
-                id: 'crocodile',
-                name: '綠鱷魚（西瓜）',
-                shortName: '綠鱷魚',
-                emoji: '🐊',
-                foodEmoji: '🍉',
-                accentBg: 'bg-emerald-50',
-                accentBorder: 'border-emerald-400',
-                badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-                introSpeech: '我是大嘴巴的綠鱷魚，嘴裡有一顆綠皮條紋大西瓜！',
-                actions: [
-                    {
-                        id: 'dare_bite',
-                        label: '說「你敢咬一口試試看！」',
-                        emoji: '🦷',
-                        anim: 'anim-bite',
-                        say: '你 敢 咬 一 口 試 試 看 ！',
-                        speech: '綠鱷魚張開布滿牙齒的大嘴說：你敢咬一口試試看！',
-                        sound: 'deny'
-                    },
-                    {
-                        id: 'open_jaw',
-                        label: '張開西瓜大嘴',
-                        emoji: '🍉',
-                        anim: 'anim-idle',
-                        say: '大 西 瓜 在 嘴 裡 ！',
-                        speech: '綠鱷魚的大嘴裡藏著一顆大西瓜，捲捲的瓜藤好可愛！',
-                        sound: 'pop'
-                    },
-                    {
-                        id: 'chomp_melon',
-                        label: '喀嚓咬一口',
-                        emoji: '💥',
-                        anim: 'anim-bite',
-                        say: '喀 嚓 ！',
-                        speech: '綠鱷魚用力一咬，西瓜汁水四溢，清涼又解渴！',
-                        sound: 'bite'
-                    },
-                    {
-                        id: 'share_melon',
-                        label: '切塊分享西瓜',
-                        emoji: '🍉',
-                        anim: 'anim-idle',
-                        say: '一 起 吃 大 西 瓜 ！',
-                        speech: '綠鱷魚收起嚴肅的表情，和大家一起分享清涼的大西瓜！',
-                        sound: 'yummy'
-                    }
-                ]
-            },
-            {
-                id: 'mouse',
-                name: '小老鼠（梨子）',
-                shortName: '小老鼠',
-                emoji: '🐭',
-                foodEmoji: '🍐',
-                accentBg: 'bg-purple-50',
-                accentBorder: 'border-purple-400',
-                badgeClass: 'bg-purple-100 text-purple-900 border-purple-300',
-                introSpeech: '我是灰色的小老鼠，和主角一起看著地上的綠色梨子！',
-                actions: [
-                    {
-                        id: 'surprised',
-                        label: '大喊「啊！」',
-                        emoji: '😲',
-                        anim: 'anim-shake',
-                        say: '啊 ！',
-                        speech: '小老鼠瞪大眼睛大喊：啊！發生什麼事了？',
-                        sound: 'pop'
-                    },
-                    {
-                        id: 'laugh_ha',
-                        label: '笑喊「哈！」',
-                        emoji: '😄',
-                        anim: 'anim-idle',
-                        say: '哈 ！',
-                        speech: '小老鼠開心地笑出聲：哈！原來是這樣呀！',
-                        sound: 'yummy'
-                    },
-                    {
-                        id: 'run_hill',
-                        label: '抱著梨子跑上草坡',
-                        emoji: '🏃',
-                        anim: 'anim-bite',
-                        say: '跑 呀 跑 ～',
-                        speech: '小老鼠抱著綠色梨子，在開滿黃花的綠草坡上快樂奔跑！',
-                        sound: 'bite'
-                    },
-                    {
-                        id: 'share_pear',
-                        label: '一起分享梨子',
-                        emoji: '🍐',
-                        anim: 'anim-idle',
-                        say: '我 們 一 起 咬 一 口 ！',
-                        speech: '小老鼠和主角一起分享綠色梨子，肚子不再餓了，心裡也暖呼呼！',
-                        sound: 'yummy'
-                    }
-                ]
-            }
-        ];
+      <!-- 出車頁面 -->
+      <section id="tab-depart" class="card">
+        <div class="card-title">
+          <span>出車登記</span>
+          <span id="carStatusBadge" class="status-pill pill-done">可出車</span>
+        </div>
 
-        /**
-         * 完整 37 頁繪本分鏡、字幕與口語說明資料
-         * 貼合《給我咬一口》繪本字幕與角色互動脈絡
-         */
-        const STORY_PAGES = [
-            { page: 1, segment: 'intro', title: '繪本封面：給我咬一口', characterId: 'protagonist', dialogue: '給 我 咬 一 口', narration: '《給我咬一口》圖文：黃郁欽、陶樂蒂，親子天下出版。封面上的小動物探出頭來，露出開心的笑容！', guidance: '口語說明：今天我們一起翻開《給我咬一口》，看看肚子餓的小動物會遇到哪些朋友與食物？', anim: 'anim-idle' },
-            { page: 2, segment: 'intro', title: '故事開場：肚子餓了', characterId: 'protagonist', dialogue: '肚 子 餓 了 。', narration: '小動物的肚子餓了，好想吃一口香甜的食物。', guidance: '口語說明：當你肚子餓的時候，身體會有什麼感覺呢？', anim: 'anim-idle' },
-            { page: 3, segment: 'intro', title: '第一聲呼喚', characterId: 'protagonist', dialogue: '給 我 咬 一 口 ！', narration: '主角鼓起勇氣，大聲喊出：「給我咬一口！」', guidance: '口語說明：試著用期待又有點餓的語氣，一起喊出「給我咬一口！」', anim: 'anim-bite' },
-            { page: 4, segment: 'gorilla', title: '遇見藍毛大猩猩與黃香蕉', characterId: 'gorilla', dialogue: '給 我 咬 一 口 ！', narration: '主角看到藍毛大猩猩手裡拿著一根黃色香蕉，忍不住又喊了一次：「給我咬一口！」', guidance: '口語說明：畫面右邊是藍毛大猩猩，他手裡拿著什麼食物呢？是黃色香蕉！', anim: 'anim-idle' },
-            { page: 5, segment: 'gorilla', title: '大猩猩的拒絕', characterId: 'gorilla', dialogue: '不 要 ！', narration: '藍毛大猩猩立刻回答：「不要！」', guidance: '口語說明：藍毛大猩猩說「不要！」，大家可以模仿他搖搖手或說「不要」的樣子。', anim: 'anim-shake' },
-            { page: 6, segment: 'gorilla', title: '真的好餓！', characterId: 'protagonist', dialogue: '真 的 好 餓 ！', narration: '主角可憐地說：「真的好餓！」', guidance: '口語說明：體會一下「真的好餓」的心情，飢餓感讓人好想快點吃到東西。', anim: 'anim-idle' },
-            { page: 7, segment: 'gorilla', title: '再次央求咬一口', characterId: 'protagonist', dialogue: '給 我 咬 一 口 ！', narration: '主角再問一次：「給我咬一口！」', guidance: '口語說明：可以用手機控制器點選主角的「喊給我咬一口！」按鈕看看喔！', anim: 'anim-bite' },
-            { page: 8, segment: 'snake', title: '遇見藍黃紋理蛇與橘子', characterId: 'snake', dialogue: '咬 不 到 ！ 咬 不 到 ！', narration: '藍黃花紋的蛇纏繞在樹枝上，嘴裡咬著橘子，得意地說：「咬不到！咬不到！」', guidance: '口語說明：這條蛇有藍色的身體與黃紅花紋，還咬著一顆橘子，真是靈活！', anim: 'anim-shake' },
-            { page: 9, segment: 'snake', title: '好餓喔...', characterId: 'protagonist', dialogue: '好 餓 喔 … …', narration: '主角拉長了聲音說：「好餓喔……」', guidance: '口語說明：聲音慢慢拉長，表現出又餓又累的感覺。', anim: 'anim-idle' },
-            { page: 10, segment: 'snake', title: '向紋理蛇喊話', characterId: 'snake', dialogue: '給 我 咬 一 口 ！', narration: '主角看著樹枝上的橘子，喊著：「給我咬一口！」', guidance: '口語說明：試著控制「紋理蛇」做出扭動或咬橘子的動作！', anim: 'anim-bite' },
-            { page: 11, segment: 'croc', title: '遇見綠鱷魚與大西瓜', characterId: 'crocodile', dialogue: '你 敢 咬 一 口 試 試 看 ！', narration: '綠鱷魚張開大嘴，裡面有一顆綠皮大西瓜，瞪著眼睛說：「你敢咬一口試試看！」', guidance: '口語說明：綠鱷魚的嘴巴好大，裡面還有一顆大西瓜，你敢挑戰嗎？', anim: 'anim-bite' },
-            { page: 12, segment: 'croc', title: '餓得快受不了了！', characterId: 'protagonist', dialogue: '餓 得 快 受 不 了 了 啦 ！', narration: '主角著急地喊：「餓得快受不了了啦！」', guidance: '口語說明：肚子餓到快受不了時，我們要記得保持冷靜、好好表達。', anim: 'anim-shake' },
-            { page: 13, segment: 'croc', title: '再喊一聲給我咬一口', characterId: 'crocodile', dialogue: '給 我 咬 一 口 ！', narration: '主角還是不放棄地喊著：「給我咬一口！」', guidance: '口語說明：可以在手機上切換到「綠鱷魚」，讓鱷魚張嘴或分享西瓜！', anim: 'anim-bite' },
-            { page: 14, segment: 'mouse', title: '草地上的綠色梨子與小老鼠', characterId: 'mouse', dialogue: '我 跟 他 開 玩 笑 的 啦 ～', narration: '主角和小老鼠一起看著地上的綠色梨子，主角笑著說：「我跟他開玩笑的啦～」', guidance: '口語說明：原來前面有些話是在開玩笑呢！跟朋友開玩笑時要注意分寸喔。', anim: 'anim-idle' },
-            { page: 15, segment: 'mouse', title: '小老鼠的驚呼', characterId: 'mouse', dialogue: '啊 ！', narration: '小老鼠突然喊了一聲：「啊！」', guidance: '口語說明：輪到小老鼠出場了！試著用手機控制小老鼠喊「啊！」', anim: 'anim-shake' },
-            { page: 16, segment: 'mouse', title: '再一聲驚呼', characterId: 'mouse', dialogue: '啊 ！', narration: '「啊！」聲音在空氣中迴盪。', guidance: '口語說明：猜猜小老鼠為什麼喊「啊！」呢？', anim: 'anim-shake' },
-            { page: 17, segment: 'mouse', title: '小老鼠笑了出來', characterId: 'mouse', dialogue: '哈 ！', narration: '小老鼠笑了一聲：「哈！」', guidance: '口語說明：從「啊！」變成「哈！」，氣氛變得好輕鬆！', anim: 'anim-idle' },
-            { page: 18, segment: 'mouse', title: '又是一聲「給我咬一口！」', characterId: 'protagonist', dialogue: '給 我 咬 一 口 ！', narration: '「給我咬一口！」的喊聲又出現了！', guidance: '口語說明：這句經典台詞貫穿整本繪本，每次出現都有不同的趣味！', anim: 'anim-bite' },
-            { page: 19, segment: 'gorilla', title: '再度說出「不要！」', characterId: 'gorilla', dialogue: '不 要 ！', narration: '「不要！」的聲音又響起了。', guidance: '口語說明：為什麼大家一開始都說「不要」呢？因為食物很珍貴，大家都想保護自己的食物。', anim: 'anim-shake' },
-            { page: 20, segment: 'gorilla', title: '連環「不要！」與拜託', characterId: 'gorilla', dialogue: '拜 託 給 我 咬 一 口 啦 ～', narration: '「不要！不要！不要！」伴隨著「拜託給我咬一口啦～」', guidance: '口語說明：如果有人肚子餓，我們能怎麼幫他或分享呢？', anim: 'anim-idle' },
-            { page: 21, segment: 'intro', title: '肚子好餓的呢喃', characterId: 'protagonist', dialogue: '肚 子 好 餓 … …', narration: '「肚子好餓……」輕輕地說出口。', guidance: '口語說明：安得烈食物銀行提醒我們，世界上還有許多孩子需要食物與關懷。', anim: 'anim-idle' },
-            { page: 22, segment: 'mouse', title: '約定「只能咬一口喔！」', characterId: 'mouse', dialogue: '只 能 咬 一 口 喔 ！', narration: '「只能咬一口喔！」大家定下了小小的約定。', guidance: '口語說明：分享時說清楚規則，例如「只能咬一口喔」，彼此都會很安心。', anim: 'anim-idle' },
-            { page: 23, segment: 'mouse', title: '答應「好！」', characterId: 'protagonist', dialogue: '好 ！', narration: '主角爽快地回答：「好！」', guidance: '口語說明：答應別人的約定，就要做到「只能咬一口」喔！', anim: 'anim-bite' },
-            { page: 24, segment: 'mouse', title: '咬下綠色梨子', characterId: 'protagonist', dialogue: '啊 ～ 嗯 ！', narration: '主角和小老鼠一起互動，咬下綠色梨子，發出滿足的「啊～嗯！」', guidance: '口語說明：吃到香甜的梨子了！感受分享與滿足的喜悅。', anim: 'anim-bite' },
-            { page: 25, segment: 'mouse', title: '草坡上的小老鼠與梨子', characterId: 'mouse', dialogue: '啊 ～ 嗯 ！', narration: '小老鼠抱著梨子在綠油油的草坡上奔跑，黃花在旁搖曳。', guidance: '口語說明：看看草坡上有幾朵黃色小花？一起數數看吧！', anim: 'anim-idle' },
-            { page: 26, segment: 'intro', title: '轉折字幕：沒有了。', characterId: 'protagonist', dialogue: '沒 有 了 。', narration: '畫面出現「沒有了。」', guidance: '口語說明：食物吃完了，或者故事進入了新的轉折！', anim: 'anim-idle' },
-            { page: 27, segment: 'intro', title: '好餓喔……', characterId: 'protagonist', dialogue: '好 餓 喔 … …', narration: '「好餓喔……」的聲音再次響起。', guidance: '口語說明：飢餓的感覺又來了，大家會怎麼回應呢？', anim: 'anim-idle' },
-            { page: 28, segment: 'intro', title: '一聲驚呼「啊！」', characterId: 'protagonist', dialogue: '啊 ！', narration: '「啊！」', guidance: '口語說明：突然的驚呼聲，讓人眼睛一亮！', anim: 'anim-shake' },
-            { page: 29, segment: 'mouse', title: '主角與小老鼠看著梨子', characterId: 'mouse', dialogue: '啊 ！', narration: '大大的主角和小小的老鼠，視線都集中在中間的綠色梨子上！', guidance: '口語說明：大角色與小角色一起看著同一顆梨子，畫面好有趣！', anim: 'anim-idle' },
-            { page: 30, segment: 'intro', title: '又一聲「啊！」', characterId: 'protagonist', dialogue: '啊 ！', narration: '「啊！」', guidance: '口語說明：用手機點選小老鼠或主角，讓他們一起互動吧！', anim: 'anim-shake' },
-            { page: 31, segment: 'intro', title: '再一聲「啊！」', characterId: 'protagonist', dialogue: '啊 ！', narration: '「啊！」', guidance: '口語說明：一起跟著唸出這聲驚呼！', anim: 'anim-shake' },
-            { page: 32, segment: 'mouse', title: '開心的「哈！」', characterId: 'mouse', dialogue: '哈 ！', narration: '「哈！」笑聲讓氣氛變得好愉快。', guidance: '口語說明：笑一笑，肚子好像也變得沒那麼緊張了！', anim: 'anim-idle' },
-            { page: 33, segment: 'intro', title: '經典台詞再現', characterId: 'protagonist', dialogue: '給 我 咬 一 口 ！', narration: '「給我咬一口！」', guidance: '口語說明：這句台詞是不是已經很熟悉了呢？', anim: 'anim-bite' },
-            { page: 34, segment: 'gorilla', title: '堅定的「不要！」', characterId: 'gorilla', dialogue: '不 要 ！', narration: '「不要！」', guidance: '口語說明：尊重彼此的界線與想法，也是很重要的喔！', anim: 'anim-shake' },
-            { page: 35, segment: 'gorilla', title: '去後面排隊。', characterId: 'gorilla', dialogue: '去 後 面 排 隊 。', narration: '「去後面排隊。」', guidance: '口語說明：排隊等候是好習慣，輪到自己的時候就能好好享用！', anim: 'anim-idle' },
-            { page: 36, segment: 'intro', title: '此起彼落的「給我咬一口！」', characterId: 'protagonist', dialogue: '給 我 咬 一 口 ！', narration: '好多個「給我咬一口！」在畫面中飛舞！', guidance: '口語說明：大家一起喊「給我咬一口！」，熱鬧又充滿活力！', anim: 'anim-bite' },
-            { page: 37, segment: 'mouse', title: '尾聲：耶！', characterId: 'mouse', dialogue: '耶 ！', narration: '故事在充滿歡樂的「耶！」聲中畫下句點。謝謝大家一起參與《給我咬一口》互動繪本！', guidance: '口語說明：總結今天的故事：學會好好表達需求、尊重別人，也學會分享與關懷！', anim: 'anim-idle' }
-        ];
+        <div id="departBlockedAlert" class="alert alert-warning hidden"></div>
 
-        /**
-         * 應用程式狀態
-         */
-        let currentPageIndex = 0;
-        let activeCharacterId = 'protagonist';
-        let currentViewMode = 'theater';
-        let currentPageFilter = 'all';
-        let ttsEnabled = true;
-        let ttsRate = 1.0;
-        let showPhoneticHint = true;
+        <form id="departForm" onsubmit="handleDepartSubmit(event)">
+          <div class="form-grid">
+            <div>
+              <label>出車日期</label>
+              <input type="text" id="depDateDisplay" readonly />
+            </div>
+            <div>
+              <label>出車時間</label>
+              <input type="text" id="depTimeDisplay" readonly />
+            </div>
+            <div class="full">
+              <label for="depDriverName">使用人姓名</label>
+              <input type="text" id="depDriverName" required />
+            </div>
+            <div>
+              <label for="depMileage">出發里程數（自動帶入上次還車）</label>
+              <input type="number" id="depMileage" step="1" min="0" required />
+              <div class="hint" id="depMileageHint"></div>
+            </div>
+            <div>
+              <label for="depFuel">出發油量格數（0～4格，每0.5格）</label>
+              <select id="depFuel" required></select>
+              <div class="hint" id="depFuelHint"></div>
+            </div>
+            <div>
+              <label for="depLocation">公出地點</label>
+              <select id="depLocation" onchange="toggleCustomInput('depLocation', 'depLocationCustom')" required>
+                <option value="">請選擇公出地點</option>
+                <option value="台中">台中</option>
+                <option value="彰化">彰化</option>
+                <option value="南投">南投</option>
+                <option value="苗栗">苗栗</option>
+                <option value="其它">其它</option>
+              </select>
+            </div>
+            <div id="depLocationCustomWrap" class="hidden">
+              <label for="depLocationCustom">其它公出地點（請手動填寫）</label>
+              <input type="text" id="depLocationCustom" placeholder="請輸入公出地點" />
+            </div>
+            <div>
+              <label for="depPurpose">公出事由</label>
+              <select id="depPurpose" onchange="toggleCustomInput('depPurpose', 'depPurposeCustom')" required>
+                <option value="">請選擇公出事由</option>
+                <option value="親訪">親訪</option>
+                <option value="活動">活動</option>
+                <option value="一日捐">一日捐</option>
+                <option value="其它">其它</option>
+              </select>
+            </div>
+            <div id="depPurposeCustomWrap" class="hidden">
+              <label for="depPurposeCustom">其它公出事由（請手動填寫）</label>
+              <input type="text" id="depPurposeCustom" placeholder="請輸入公出事由" />
+            </div>
+          </div>
 
-        // 角色當前動態狀態（動畫與對話泡泡）
-        const characterVisualState = {
-            protagonist: { anim: 'anim-idle', bubble: '肚子餓了～' },
-            gorilla: { anim: 'anim-idle', bubble: '🍌 不要！' },
-            snake: { anim: 'anim-idle', bubble: '🍊 咬不到！' },
-            crocodile: { anim: 'anim-idle', bubble: '🍉 你敢咬嗎？' },
-            mouse: { anim: 'anim-idle', bubble: '🍐 啊！哈！' }
-        };
+          <div class="btn-row">
+            <button type="submit" id="departSubmitBtn" class="btn btn-primary">確認出車並記錄</button>
+          </div>
+        </form>
+      </section>
 
-        // PeerJS 連線狀態
-        let peer = null;
-        let hostConn = null; // 手機端連向大螢幕
-        let connectedControllers = new Map(); // 大螢幕端保存的手機控制器連線
-        let isMobileController = false;
+      <!-- 還車頁面 -->
+      <section id="tab-return" class="card hidden">
+        <div class="card-title">
+          <span>還車登記與車況檢查</span>
+        </div>
 
-        // Web Audio API 輕快音效合成器
-        let audioCtx = null;
-        function playFeedbackSound(type) {
-            try {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContextClass) return;
-                if (!audioCtx) audioCtx = new AudioContextClass();
-                if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        <div id="noActiveTripAlert" class="alert alert-info hidden">
+          目前本機沒有「出車中」的紀錄，車輛處於待命狀態。
+        </div>
 
-                const now = audioCtx.currentTime;
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
+        <div id="activeTripInfo" class="alert alert-info hidden"></div>
 
-                if (type === 'bite') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(320, now);
-                    osc.frequency.exponentialRampToValueAtTime(620, now + 0.12);
-                    gain.gain.setValueAtTime(0.14, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-                    osc.start(now);
-                    osc.stop(now + 0.16);
-                } else if (type === 'deny') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(240, now);
-                    osc.frequency.linearRampToValueAtTime(160, now + 0.22);
-                    gain.gain.setValueAtTime(0.11, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-                    osc.start(now);
-                    osc.stop(now + 0.24);
-                } else if (type === 'yummy') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(523.25, now);
-                    osc.frequency.setValueAtTime(659.25, now + 0.08);
-                    osc.frequency.setValueAtTime(783.99, now + 0.16);
-                    gain.gain.setValueAtTime(0.14, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-                    osc.start(now);
-                    osc.stop(now + 0.28);
-                } else {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(440, now);
-                    osc.frequency.exponentialRampToValueAtTime(580, now + 0.1);
-                    gain.gain.setValueAtTime(0.12, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-                    osc.start(now);
-                    osc.stop(now + 0.12);
-                }
-            } catch (_) {}
+        <form id="returnForm" onsubmit="handleReturnSubmit(event)">
+          <div class="form-grid">
+            <div>
+              <label>還車日期</label>
+              <input type="text" id="retDateDisplay" readonly />
+            </div>
+            <div>
+              <label>還車時間</label>
+              <input type="text" id="retTimeDisplay" readonly />
+            </div>
+            <div class="full">
+              <label for="retDriverName">歸還人姓名</label>
+              <input type="text" id="retDriverName" required />
+            </div>
+            <div>
+              <label for="retMileage">歸還里程數</label>
+              <input type="number" id="retMileage" step="1" min="0" required oninput="checkReturnWarnings()" />
+              <div class="hint" id="retMileageHint"></div>
+            </div>
+            <div>
+              <label for="retFuel">剩餘油量格數（0～4格，每0.5格）</label>
+              <select id="retFuel" required onchange="checkReturnWarnings()"></select>
+            </div>
+            <div class="full">
+              <label for="retFuelCost">加油金額（元，未加油請填 0）</label>
+              <input type="number" id="retFuelCost" step="1" min="0" value="0" oninput="checkReturnWarnings()" />
+            </div>
+          </div>
+
+          <div id="fuelReminder" class="alert alert-warning hidden" style="margin-top: 12px;">
+            提醒：依公務車使用規範，油表不足 3 格應加油；若本次已加油，請確認上方「加油金額」是否已填寫。
+          </div>
+
+          <div style="margin-top: 16px;">
+            <label>熄火／歸還前檢查項目</label>
+            <div class="check-list">
+              <label class="check-item"><input type="checkbox" name="checks" value="手煞車已拉上" /> 手煞車已拉上</label>
+              <label class="check-item"><input type="checkbox" name="checks" value="左右後照鏡已收合" /> 左右後照鏡已收合（勿手動扳摺）</label>
+              <label class="check-item"><input type="checkbox" name="checks" value="冷氣/車燈/雨刷/音響已關閉" /> 冷氣、車燈、雨刷、音響已關閉</label>
+              <label class="check-item"><input type="checkbox" name="checks" value="車內垃圾已清完" /> 垃圾清完（垃圾、寶特瓶、傳單等）</label>
+              <label class="check-item"><input type="checkbox" name="checks" value="外觀無任何車損" /> 無任何車損（若有車損或異常請於下方說明並拍照）</label>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <label for="retConditionNote">車況說明／備註</label>
+            <textarea id="retConditionNote" placeholder="若有車損、異音、警示燈或需通報總務組的事項，請在此詳細說明..."></textarea>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <label for="retPhoto">上傳車況照片（選填，建議拍照存證）</label>
+            <input type="file" id="retPhoto" accept="image/*" capture="environment" onchange="handlePhotoChange(event)" />
+            <div class="hint">系統會自動壓縮圖片並暫存於本機 IndexedDB，有網路時再自動上傳雲端硬碟。</div>
+            <img id="photoPreview" class="photo-preview" alt="車況照片預覽" />
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" id="returnSubmitBtn" class="btn btn-primary">確認還車並記錄</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 統計頁面 -->
+      <section id="tab-stats" class="card hidden">
+        <div class="card-title">
+          <span>出還車紀錄查詢與月份統計</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom: 14px;">
+          <div>
+            <label for="filterMonth">選擇月份</label>
+            <input type="month" id="filterMonth" onchange="renderStats()" />
+          </div>
+          <div>
+            <label for="filterKeyword">關鍵字搜尋（人員、地點、事由、車況）</label>
+            <input type="text" id="filterKeyword" placeholder="例如：台中、親訪、王小明" oninput="renderStats()" />
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top: 0; margin-bottom: 16px;">
+          <button type="button" class="btn btn-secondary" onclick="clearFilters()">清除條件</button>
+        </div>
+
+        <div id="statsPrompt" class="alert alert-info">
+          請先選擇「月份」或輸入「關鍵字」，系統即會顯示該條件下的月份統計彙總與出還車明細紀錄（含本機待上傳紀錄）。
+        </div>
+
+        <div id="statsResultArea" class="hidden">
+          <div class="summary-box">
+            <div class="stat-card">
+              <div class="stat-label">符合筆數</div>
+              <div class="stat-value" id="statCount">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">區間行駛里程</div>
+              <div class="stat-value" id="statDistance">0 km</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">區間加油金額</div>
+              <div class="stat-value" id="statFuelCost">$0</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>狀態</th>
+                  <th>出車日期時間</th>
+                  <th>使用人</th>
+                  <th>地點／事由</th>
+                  <th>出發→歸還里程</th>
+                  <th>行駛公里</th>
+                  <th>剩餘油量</th>
+                  <th>加油金額</th>
+                  <th>還車時間／車況／照片</th>
+                </tr>
+              </thead>
+              <tbody id="recordsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ====== 請填入你的設定 ======
+    const GAS_API_URL = 'https://script.google.com/macros/s/請替換為你的部署ID/exec';
+    const GOOGLE_CLIENT_ID = '請替換為你的_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com';
+    const ALLOWED_DOMAIN = 'chaca.org.tw';
+    const DEFAULT_CAR_NO = 'RFV-5116';
+
+    const LS_KEYS = {
+      AUTH: 'chaca_car_auth_v1',
+      SERVER_CACHE: 'chaca_car_server_cache_v1',
+      LOCAL_ACTIVE: 'chaca_car_local_active_v1',
+      LAST_SYNC: 'chaca_car_last_sync_v1'
+    };
+
+    const IDB_NAME = 'ChacaCarOfflineDB';
+    const IDB_VERSION = 1;
+    const STORE_QUEUE = 'syncQueue';
+
+    let authSession = null; // { idToken, email, name, exp }
+    let serverCache = { defaults: { mileage: 0, fuel: 4 }, records: [] };
+    let localActiveTrip = null; // 該裝置目前尚未還車的出車單
+    let pendingQueue = []; // 待上傳動作清單
+    let compressedPhoto = null;
+    let isSyncing = false;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      registerServiceWorker();
+      initFuelOptions('depFuel');
+      initFuelOptions('retFuel');
+      updateClockAndDateFields();
+      setInterval(updateClockAndDateFields, 15000);
+      updateNetworkBadge();
+
+      window.addEventListener('online', async () => {
+        updateNetworkBadge();
+        showGlobalNotice('已恢復網路連線，正在自動上傳本機紀錄...', 'info');
+        await syncPendingQueue();
+      });
+      window.addEventListener('offline', () => {
+        updateNetworkBadge();
+        showGlobalNotice('目前處於離線狀態，出車與還車紀錄將安全保存在本機。', 'warning');
+      });
+
+      await openIDB();
+      loadLocalStates();
+      await refreshQueueCount();
+
+      if (authSession && authSession.email && authSession.email.endsWith('@' + ALLOWED_DOMAIN)) {
+        enterApp();
+        if (navigator.onLine) {
+          await syncPendingQueue();
+          await refreshFromServer(false);
         }
+      } else {
+        showLoginScreen();
+      }
+    });
 
-        /**
-         * Web Speech API 中文口語說明
-         */
-        function speakText(text, force = false) {
-            if (!text) return;
-            updateControllerSpokenPreview(text);
-
-            if (!force && !ttsEnabled) return;
-            if (!('speechSynthesis' in window)) return;
-
-            try {
-                window.speechSynthesis.cancel();
-                const utter = new SpeechSynthesisUtterance(String(text));
-                utter.lang = 'zh-TW';
-                utter.rate = ttsRate;
-                utter.pitch = 1.05;
-
-                const voices = window.speechSynthesis.getVoices();
-                const zhVoice = voices.find(v => /zh-TW|zh_TW|cmn-Hant/i.test(v.lang)) ||
-                                voices.find(v => /zh/i.test(v.lang));
-                if (zhVoice) utter.voice = zhVoice;
-
-                window.speechSynthesis.speak(utter);
-            } catch (_) {}
-        }
-
-        function speakCurrentScene(force = true) {
-            const pageData = STORY_PAGES[currentPageIndex];
-            if (!pageData) return;
-            const fullSpeech = `${pageData.title}。${pageData.narration} ${pageData.guidance}`;
-            speakText(fullSpeech, force);
-        }
-
-        function toggleTtsEnabled() {
-            ttsEnabled = !ttsEnabled;
-            updateTtsUi();
-            if (ttsEnabled) {
-                speakText('口語說明已開啟', true);
-            } else if ('speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-            }
-            broadcastStateToControllers();
-        }
-
-        function updateTtsRate(val) {
-            const parsed = parseFloat(val);
-            ttsRate = Number.isNaN(parsed) ? 1.0 : parsed;
-        }
-
-        function togglePhoneticHint() {
-            showPhoneticHint = !showPhoneticHint;
-            const btn = document.getElementById('btn-toggle-phonetic');
-            if (btn) {
-                btn.innerText = showPhoneticHint ? '🔤 繪本旁白註解：開' : '🔤 繪本旁白註解：關';
-            }
-            renderStage();
-        }
-
-        function updateTtsUi() {
-            const badge = document.getElementById('badge-tts-status');
-            const btn = document.getElementById('btn-toggle-tts');
-            if (badge) {
-                badge.innerText = ttsEnabled ? '🗣️ 口語說明：開啟中' : '🔇 口語說明：已靜音';
-                badge.className = ttsEnabled
-                    ? 'px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-emerald-50 border-2 border-emerald-400 text-emerald-800'
-                    : 'px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-slate-100 border-2 border-slate-300 text-slate-600';
-            }
-            if (btn) {
-                btn.innerText = ttsEnabled ? '🔊 自動口語：開' : '🔇 自動口語：關';
-            }
-        }
-
-        /**
-         * 初始化頁面
-         */
-        window.addEventListener('DOMContentLoaded', () => {
-            const params = new URLSearchParams(window.location.search);
-            const hostPeerId = params.get('host');
-
-            if (hostPeerId) {
-                isMobileController = true;
-                document.getElementById('main-header').classList.add('hidden');
-                document.getElementById('host-main').classList.add('hidden');
-                document.getElementById('sim-controller-drawer').classList.add('hidden');
-                const mobileView = document.getElementById('view-mobile-controller');
-                mobileView.classList.remove('hidden');
-                mobileView.classList.add('flex');
-
-                mountControllerTemplate(document.getElementById('mobile-controller-mount'), false);
-                initMobilePeerConnection(hostPeerId);
-                refreshAllControllerUIs();
-            } else {
-                mountControllerTemplate(document.getElementById('sim-controller-mount'), true);
-                renderCharacterSelector();
-                renderStage();
-                renderSelectedCharacterActions();
-                render37PagesGrid();
-                updateTtsUi();
-                initHostPeerConnection();
-                refreshAllControllerUIs();
-
-                if ('speechSynthesis' in window) {
-                    window.speechSynthesis.getVoices();
-                }
-            }
+    function registerServiceWorker() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker 註冊失敗：', err);
         });
+      }
+    }
 
-        /**
-         * 視圖模式切換（互動劇場 / 37頁分鏡 / QR專區）
-         */
-        function switchViewMode(mode) {
-            currentViewMode = mode;
-            const panels = {
-                theater: document.getElementById('panel-theater'),
-                pages: document.getElementById('panel-pages'),
-                qr: document.getElementById('panel-qr')
-            };
-            const tabs = {
-                theater: document.getElementById('tab-mode-theater'),
-                pages: document.getElementById('tab-mode-pages'),
-                qr: document.getElementById('tab-mode-qr')
-            };
+    function updateNetworkBadge() {
+      const badge = document.getElementById('netBadge');
+      if (navigator.onLine) {
+        badge.textContent = '連線中';
+        badge.className = 'badge badge-online';
+      } else {
+        badge.textContent = '離線模式';
+        badge.className = 'badge badge-offline';
+      }
+    }
 
-            Object.keys(panels).forEach(k => {
-                panels[k].classList.toggle('hidden', k !== mode);
-            });
+    // ====== IndexedDB 封裝 ======
+    let dbInstance = null;
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_QUEUE)) {
+            db.createObjectStore(STORE_QUEUE, { keyPath: 'queueId' });
+          }
+        };
+        req.onsuccess = (e) => {
+          dbInstance = e.target.result;
+          resolve(dbInstance);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
 
-            Object.keys(tabs).forEach(k => {
-                const active = k === mode;
-                tabs[k].className = active
-                    ? 'tactile-btn px-4 py-2 rounded-xl font-black text-sm md:text-base bg-gradient-to-r from-rose-500 to-amber-500 text-white border-2 border-amber-700 cursor-pointer'
-                    : 'tactile-btn px-4 py-2 rounded-xl font-black text-sm md:text-base bg-white text-slate-800 border-2 border-slate-300 hover:border-blue-400 cursor-pointer';
-            });
+    function idbGetAllQueue() {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_QUEUE, 'readonly');
+        const store = tx.objectStore(STORE_QUEUE);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const list = (req.result || []).sort((a, b) => a.createdAt - b.createdAt);
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbPutQueueItem(item) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_QUEUE, 'readwrite');
+        const store = tx.objectStore(STORE_QUEUE);
+        const req = store.put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbDeleteQueueItem(queueId) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_QUEUE, 'readwrite');
+        const store = tx.objectStore(STORE_QUEUE);
+        const req = store.delete(queueId);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ====== 本機狀態載入與保存 ======
+    function loadLocalStates() {
+      try {
+        const rawAuth = localStorage.getItem(LS_KEYS.AUTH);
+        if (rawAuth) authSession = JSON.parse(rawAuth);
+      } catch (_) {}
+
+      try {
+        const rawCache = localStorage.getItem(LS_KEYS.SERVER_CACHE);
+        if (rawCache) serverCache = JSON.parse(rawCache);
+      } catch (_) {}
+
+      try {
+        const rawActive = localStorage.getItem(LS_KEYS.LOCAL_ACTIVE);
+        if (rawActive) localActiveTrip = JSON.parse(rawActive);
+      } catch (_) {}
+
+      const lastSync = localStorage.getItem(LS_KEYS.LAST_SYNC);
+      if (lastSync) {
+        document.getElementById('lastSyncText').textContent = `上次同步：${lastSync}`;
+      }
+    }
+
+    function saveLocalActiveTrip() {
+      if (localActiveTrip) {
+        localStorage.setItem(LS_KEYS.LOCAL_ACTIVE, JSON.stringify(localActiveTrip));
+      } else {
+        localStorage.removeItem(LS_KEYS.LOCAL_ACTIVE);
+      }
+    }
+
+    function saveServerCache() {
+      localStorage.setItem(LS_KEYS.SERVER_CACHE, JSON.stringify(serverCache));
+      const nowStr = formatNowDisplay(new Date());
+      localStorage.setItem(LS_KEYS.LAST_SYNC, nowStr);
+      document.getElementById('lastSyncText').textContent = `上次同步：${nowStr}`;
+    }
+
+    // ====== Google 登入 (@chaca.org.tw) ======
+    function showLoginScreen() {
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('loginCard').classList.remove('hidden');
+
+      if (!navigator.onLine) {
+        document.getElementById('offlineLoginHint').classList.remove('hidden');
+      } else {
+        document.getElementById('offlineLoginHint').classList.add('hidden');
+      }
+
+      const tryInitGsi = () => {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredentialResponse,
+            hosted_domain: ALLOWED_DOMAIN,
+            auto_select: false
+          });
+          window.google.accounts.id.renderButton(
+            document.getElementById('googleSignInBtn'),
+            { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
+          );
+        } else if (navigator.onLine) {
+          setTimeout(tryInitGsi, 250);
+        }
+      };
+      tryInitGsi();
+    }
+
+    function parseJwtPayload(token) {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      return JSON.parse(jsonPayload);
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+      try {
+        const payload = parseJwtPayload(response.credential);
+        const email = (payload.email || '').trim().toLowerCase();
+        const hd = (payload.hd || '').trim().toLowerCase();
+        const domain = email.includes('@') ? email.split('@')[1] : '';
+
+        if (domain !== ALLOWED_DOMAIN || (hd && hd !== ALLOWED_DOMAIN)) {
+          showGlobalNotice(`僅限 @${ALLOWED_DOMAIN} 網域帳號使用，目前帳號：${email}`, 'danger');
+          return;
         }
 
-        function toggleSimControllerDrawer() {
-            const drawer = document.getElementById('sim-controller-drawer');
-            drawer.classList.toggle('hidden');
-            refreshAllControllerUIs();
+        authSession = {
+          idToken: response.credential,
+          email: email,
+          name: payload.name || email.split('@')[0],
+          exp: payload.exp || 0
+        };
+        localStorage.setItem(LS_KEYS.AUTH, JSON.stringify(authSession));
+        showGlobalNotice(`歡迎 ${authSession.name}（${authSession.email}）`, 'success');
+        enterApp();
+
+        if (navigator.onLine) {
+          await syncPendingQueue();
+          await refreshFromServer(false);
         }
+      } catch (err) {
+        showGlobalNotice('登入資訊解析失敗：' + err.message, 'danger');
+      }
+    }
 
-        /**
-         * 選擇控制角色
-         */
-        function selectCharacter(charId, shouldSpeak = true) {
-            const found = CHARACTERS.find(c => c.id === charId);
-            if (!found) return;
-            activeCharacterId = found.id;
+    function signOutUser() {
+      if (pendingQueue.length > 0) {
+        showGlobalNotice('尚有待上傳的本機紀錄，請先完成上傳後再切換帳號。', 'warning');
+        return;
+      }
+      localStorage.removeItem(LS_KEYS.AUTH);
+      authSession = null;
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.disableAutoSelect();
+      }
+      showLoginScreen();
+    }
 
-            const badge = document.getElementById('badge-active-char');
-            if (badge) {
-                badge.innerText = `🎭 控制角色：${found.name}`;
+    function enterApp() {
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+
+      document.getElementById('userName').textContent = authSession.name;
+      document.getElementById('userEmail').textContent = authSession.email;
+      document.getElementById('depDriverName').value = authSession.name;
+      document.getElementById('retDriverName').value = authSession.name;
+
+      applyStateToUI();
+    }
+
+    // ====== 畫面渲染與表單邏輯 ======
+    function initFuelOptions(selectId) {
+      const select = document.getElementById(selectId);
+      select.innerHTML = '<option value="">請選擇油量格數</option>';
+      for (let v = 0; v <= 4; v += 0.5) {
+        const opt = document.createElement('option');
+        opt.value = String(v);
+        opt.textContent = `${v} 格`;
+        select.appendChild(opt);
+      }
+    }
+
+    function formatNowDisplay(now) {
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+    }
+
+    function updateClockAndDateFields() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+
+      const dateStr = `${yyyy}-${mm}-${dd}`;
+      const timeStr = `${hh}:${min}`;
+
+      document.getElementById('liveClock').textContent = `${dateStr} ${timeStr}`;
+      document.getElementById('depDateDisplay').value = dateStr;
+      document.getElementById('depTimeDisplay').value = timeStr;
+      document.getElementById('retDateDisplay').value = dateStr;
+      document.getElementById('retTimeDisplay').value = timeStr;
+    }
+
+    function applyStateToUI() {
+      const defaults = serverCache.defaults || { mileage: 0, fuel: 4 };
+
+      // 出車表單預設值
+      document.getElementById('depMileage').value = defaults.mileage;
+      document.getElementById('depMileageHint').textContent = `基準還車里程：${defaults.mileage} km`;
+      document.getElementById('depFuel').value = String(defaults.fuel);
+      document.getElementById('depFuelHint').textContent = `基準還車剩餘油量：${defaults.fuel} 格`;
+
+      const badge = document.getElementById('carStatusBadge');
+      const blockedAlert = document.getElementById('departBlockedAlert');
+      const departSubmitBtn = document.getElementById('departSubmitBtn');
+
+      const noActiveAlert = document.getElementById('noActiveTripAlert');
+      const activeTripInfo = document.getElementById('activeTripInfo');
+      const returnForm = document.getElementById('returnForm');
+
+      // 依「出車還車為同一人，多位同仁各自使用自己裝置」：
+      // 本裝置若有 localActiveTrip，代表本裝置使用者正在出車中，須先還車才能再出車。
+      if (localActiveTrip) {
+        badge.textContent = '本機出車中';
+        badge.className = 'status-pill pill-active';
+        blockedAlert.textContent = `您目前有尚未還車的出車紀錄（${localActiveTrip.depDate} ${localActiveTrip.depTime} 出車，地點：${localActiveTrip.location}）。請先至「還車」分頁完成還車。`;
+        blockedAlert.classList.remove('hidden');
+        departSubmitBtn.disabled = true;
+
+        noActiveAlert.classList.add('hidden');
+        activeTripInfo.classList.remove('hidden');
+        activeTripInfo.innerHTML = `
+          <strong>進行中出車資訊：</strong>使用人 ${escapeHtml(localActiveTrip.driverName)}｜
+          出發時間 ${escapeHtml(localActiveTrip.depDate)} ${escapeHtml(localActiveTrip.depTime)}｜
+          地點：${escapeHtml(localActiveTrip.location)}（${escapeHtml(localActiveTrip.purpose)}）｜
+          出發里程：<strong>${localActiveTrip.depMileage} km</strong>
+        `;
+        returnForm.classList.remove('hidden');
+        document.getElementById('retDriverName').value = localActiveTrip.driverName || authSession.name;
+        document.getElementById('retMileage').min = localActiveTrip.depMileage;
+        if (!document.getElementById('retMileage').value) {
+          document.getElementById('retMileage').value = '';
+        }
+        document.getElementById('retMileageHint').textContent = `出發里程為 ${localActiveTrip.depMileage} km，歸還里程不得小於此數值。`;
+        if (!document.getElementById('retFuel').value && localActiveTrip.depFuel !== null) {
+          document.getElementById('retFuel').value = String(localActiveTrip.depFuel);
+        }
+        checkReturnWarnings();
+      } else {
+        badge.textContent = '可出車';
+        badge.className = 'status-pill pill-done';
+        blockedAlert.classList.add('hidden');
+        departSubmitBtn.disabled = false;
+
+        noActiveAlert.classList.remove('hidden');
+        activeTripInfo.classList.add('hidden');
+        returnForm.classList.add('hidden');
+      }
+
+      renderStats();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      ['depart', 'return', 'stats'].forEach((name) => {
+        document.getElementById('tab-' + name).classList.toggle('hidden', name !== tabName);
+      });
+      updateClockAndDateFields();
+      if (tabName === 'stats') {
+        renderStats();
+      }
+    }
+
+    function toggleCustomInput(selectId, customInputId) {
+      const val = document.getElementById(selectId).value;
+      const wrap = document.getElementById(customInputId + 'Wrap');
+      const input = document.getElementById(customInputId);
+      if (val === '其它') {
+        wrap.classList.remove('hidden');
+        input.required = true;
+      } else {
+        wrap.classList.add('hidden');
+        input.required = false;
+        input.value = '';
+      }
+    }
+
+    function checkReturnWarnings() {
+      const fuelVal = parseFloat(document.getElementById('retFuel').value);
+      const costVal = parseFloat(document.getElementById('retFuelCost').value || '0');
+      const reminder = document.getElementById('fuelReminder');
+      if (!isNaN(fuelVal) && fuelVal < 3 && (isNaN(costVal) || costVal <= 0)) {
+        reminder.classList.remove('hidden');
+      } else {
+        reminder.classList.add('hidden');
+      }
+    }
+
+    function handlePhotoChange(event) {
+      const file = event.target.files && event.target.files[0];
+      const preview = document.getElementById('photoPreview');
+      compressedPhoto = null;
+      preview.style.display = 'none';
+
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          // 離線暫存用：限制最長邊 1024px、品質 0.72，兼顧清晰度與本機儲存空間
+          const maxSide = 1024;
+          let { width, height } = img;
+          if (width > maxSide || height > maxSide) {
+            if (width > height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
             }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
 
-            renderCharacterSelector();
-            renderSelectedCharacterActions();
-            renderStage();
-            refreshAllControllerUIs();
-            broadcastStateToControllers();
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          preview.src = dataUrl;
+          preview.style.display = 'block';
 
-            if (shouldSpeak) {
-                speakText(found.introSpeech, false);
-            }
+          compressedPhoto = {
+            mimeType: 'image/jpeg',
+            base64: dataUrl.split(',')[1]
+          };
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ====== 離線優先：出車與還車寫入本機佇列 ======
+    async function handleDepartSubmit(event) {
+      event.preventDefault();
+      if (localActiveTrip) {
+        showGlobalNotice('您目前尚有未還車的出車紀錄，請先還車。', 'warning');
+        return;
+      }
+
+      const locSelect = document.getElementById('depLocation').value;
+      const location = locSelect === '其它'
+        ? document.getElementById('depLocationCustom').value.trim()
+        : locSelect;
+
+      const purSelect = document.getElementById('depPurpose').value;
+      const purpose = purSelect === '其它'
+        ? document.getElementById('depPurposeCustom').value.trim()
+        : purSelect;
+
+      const depMileage = Number(document.getElementById('depMileage').value);
+      const depFuel = Number(document.getElementById('depFuel').value);
+      const driverName = document.getElementById('depDriverName').value.trim();
+
+      if (!location || !purpose || isNaN(depMileage) || isNaN(depFuel)) {
+        showGlobalNotice('請完整填寫所有出車欄位。', 'danger');
+        return;
+      }
+
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+
+      const tripId = `TRIP-${yyyy}${mm}${dd}-${hh}${min}${ss}-${Math.floor(Math.random() * 1000)}`;
+      const depDate = `${yyyy}-${mm}-${dd}`;
+      const depTime = `${hh}:${min}`;
+
+      const depPayload = {
+        id: tripId,
+        carNo: DEFAULT_CAR_NO,
+        depDate,
+        depTime,
+        driverName: driverName || authSession.name,
+        driverEmail: authSession.email,
+        location,
+        purpose,
+        depMileage,
+        depFuel
+      };
+
+      localActiveTrip = { ...depPayload };
+      saveLocalActiveTrip();
+
+      await idbPutQueueItem({
+        queueId: `Q-DEP-${tripId}`,
+        type: 'departure',
+        tripId,
+        createdAt: Date.now(),
+        payload: depPayload
+      });
+
+      await refreshQueueCount();
+      document.getElementById('departForm').reset();
+      toggleCustomInput('depLocation', 'depLocationCustom');
+      toggleCustomInput('depPurpose', 'depPurposeCustom');
+      document.getElementById('depDriverName').value = authSession.name;
+
+      applyStateToUI();
+      showGlobalNotice('出車紀錄已記錄在本機！有網路時將自動上傳。', 'success');
+
+      if (navigator.onLine) {
+        await syncPendingQueue();
+      }
+    }
+
+    async function handleReturnSubmit(event) {
+      event.preventDefault();
+      if (!localActiveTrip) {
+        showGlobalNotice('本機目前沒有進行中的出車紀錄。', 'danger');
+        return;
+      }
+
+      const retMileage = Number(document.getElementById('retMileage').value);
+      if (isNaN(retMileage) || retMileage < localActiveTrip.depMileage) {
+        showGlobalNotice(`歸還里程（${retMileage}）不得小於出發里程（${localActiveTrip.depMileage}）。`, 'danger');
+        return;
+      }
+
+      const checks = Array.from(document.querySelectorAll('input[name="checks"]:checked')).map((el) => el.value);
+      const conditionNote = document.getElementById('retConditionNote').value.trim();
+      const retFuel = Number(document.getElementById('retFuel').value);
+      const fuelCost = Number(document.getElementById('retFuelCost').value || 0);
+      const returnerName = document.getElementById('retDriverName').value.trim() || authSession.name;
+
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const retDate = `${yyyy}-${mm}-${dd}`;
+      const retTime = `${hh}:${min}`;
+
+      const activeCopy = { ...localActiveTrip };
+      const retPayload = {
+        tripId: activeCopy.id,
+        retDate,
+        retTime,
+        returnerName,
+        returnerEmail: authSession.email,
+        retMileage,
+        retFuel,
+        fuelCost,
+        checks,
+        conditionNote,
+        photoData: compressedPhoto
+      };
+
+      await idbPutQueueItem({
+        queueId: `Q-RET-${activeCopy.id}`,
+        type: 'return',
+        tripId: activeCopy.id,
+        createdAt: Date.now(),
+        payload: retPayload,
+        snapshot: {
+          ...activeCopy,
+          status: '已還車',
+          month: retDate.slice(0, 7),
+          retDate,
+          retTime,
+          returnerName,
+          retMileage,
+          retFuel,
+          distance: Math.max(0, retMileage - activeCopy.depMileage),
+          fuelCost,
+          conditionNote: [
+            checks.length ? '檢查勾選：' + checks.join('、') : '',
+            conditionNote ? '車況說明：' + conditionNote : ''
+          ].filter(Boolean).join(' | '),
+          photoUrl: compressedPhoto ? '（本機待上傳照片）' : ''
+        }
+      });
+
+      // 更新本機基準里程/油量，並清除本機進行中出車
+      serverCache.defaults = { mileage: retMileage, fuel: retFuel };
+      localActiveTrip = null;
+      saveLocalActiveTrip();
+      saveServerCache();
+
+      await refreshQueueCount();
+      document.getElementById('returnForm').reset();
+      document.getElementById('photoPreview').style.display = 'none';
+      compressedPhoto = null;
+
+      applyStateToUI();
+      showGlobalNotice(`還車紀錄已記錄在本機（本次行駛 ${retMileage - activeCopy.depMileage} 公里）！有網路時將自動上傳。`, 'success');
+
+      if (navigator.onLine) {
+        await syncPendingQueue();
+      }
+    }
+
+    async function refreshQueueCount() {
+      pendingQueue = await idbGetAllQueue();
+      document.getElementById('pendingCount').textContent = String(pendingQueue.length);
+      document.getElementById('syncNowBtn').disabled = pendingQueue.length === 0 || !navigator.onLine || isSyncing;
+    }
+
+    // ====== 上傳待同步佇列至 GAS ======
+    async function syncPendingQueue() {
+      if (!navigator.onLine || isSyncing) return;
+      pendingQueue = await idbGetAllQueue();
+      if (pendingQueue.length === 0) {
+        await refreshQueueCount();
+        return;
+      }
+
+      isSyncing = true;
+      await refreshQueueCount();
+
+      let uploadedCount = 0;
+      for (const item of pendingQueue) {
+        try {
+          const res = await callGasApi({
+            action: item.type === 'departure' ? 'submitDeparture' : 'submitReturn',
+            idToken: authSession ? authSession.idToken : '',
+            payload: item.payload
+          });
+
+          if (!res || !res.success) {
+            throw new Error((res && res.error) || '後端回傳失敗');
+          }
+
+          await idbDeleteQueueItem(item.queueId);
+          uploadedCount++;
+        } catch (err) {
+          console.warn('同步項目失敗，保留於佇列：', item.queueId, err);
+          showGlobalNotice(`部分紀錄尚未上傳完成（${err.message}），稍後將再嘗試。`, 'warning');
+          break;
+        }
+      }
+
+      isSyncing = false;
+      await refreshQueueCount();
+
+      if (uploadedCount > 0) {
+        showGlobalNotice(`已成功上傳 ${uploadedCount} 筆紀錄至雲端！`, 'success');
+        await refreshFromServer(false);
+      }
+    }
+
+    async function refreshFromServer(showToast = true) {
+      if (!navigator.onLine) {
+        if (showToast) showGlobalNotice('目前離線中，無法重新抓取雲端資料。', 'warning');
+        return;
+      }
+      if (pendingQueue.length > 0) {
+        await syncPendingQueue();
+      }
+
+      try {
+        const data = await callGasApi({
+          action: 'getInitialData',
+          idToken: authSession ? authSession.idToken : ''
+        });
+        if (!data || !data.success) {
+          throw new Error((data && data.error) || '取得雲端資料失敗');
         }
 
-        /**
-         * 觸發指定角色的動作
-         */
-        function triggerCharacterAction(charId, actionId, sourceLabel = '控制器') {
-            const charObj = CHARACTERS.find(c => c.id === charId);
-            if (!charObj) return;
-            const actionObj = charObj.actions.find(a => a.id === actionId) || charObj.actions[0];
-            if (!actionObj) return;
-
-            activeCharacterId = charObj.id;
-            const badge = document.getElementById('badge-active-char');
-            if (badge) {
-                badge.innerText = `🎭 控制角色：${charObj.name}`;
-            }
-
-            // 更新角色動畫與對話泡泡
-            characterVisualState[charObj.id] = {
-                anim: 'anim-idle',
-                bubble: `${actionObj.emoji} ${actionObj.say}`
-            };
-
-            // 同步更新舞台字幕區
-            const speakerTag = document.getElementById('stage-speaker-tag');
-            const dialogueMain = document.getElementById('stage-dialogue-main');
-            const toast = document.getElementById('stage-action-toast');
-            if (speakerTag) speakerTag.innerText = charObj.name;
-            if (dialogueMain) {
-                dialogueMain.innerText = actionObj.say;
-                dialogueMain.classList.remove('anim-bubble');
-                void dialogueMain.offsetWidth;
-                dialogueMain.classList.add('anim-bubble');
-            }
-            if (toast) {
-                toast.innerText = `${sourceLabel}控制「${charObj.shortName}」：${actionObj.label}`;
-            }
-
-            renderCharacterSelector();
-            renderSelectedCharacterActions();
-            renderStage();
-
-            // 播放短暫動作類別動畫
-            const charCardEl = document.getElementById(`stage-char-${charObj.id}`);
-            if (charCardEl) {
-                charCardEl.classList.remove('anim-idle', 'anim-bite', 'anim-shake');
-                void charCardEl.offsetWidth;
-                charCardEl.classList.add(actionObj.anim || 'anim-bite');
-                setTimeout(() => {
-                    charCardEl.classList.remove('anim-bite', 'anim-shake');
-                    charCardEl.classList.add('anim-idle');
-                }, 900);
-            }
-
-            playFeedbackSound(actionObj.sound);
-            speakText(actionObj.speech, false);
-            refreshAllControllerUIs();
-            broadcastStateToControllers();
+        serverCache = {
+          defaults: data.defaults || { mileage: 0, fuel: 4 },
+          records: Array.isArray(data.records) ? data.records : []
+        };
+        saveServerCache();
+        applyStateToUI();
+        if (showToast) {
+          showGlobalNotice('已更新最新雲端公務車紀錄！', 'success');
         }
-
-        /**
-         * 切換繪本場景（上一頁 / 下一頁 / 指定頁碼）
-         */
-        function goToStoryPage(index, shouldSpeak = true) {
-            const total = STORY_PAGES.length;
-            const safeIdx = ((index % total) + total) % total;
-            currentPageIndex = safeIdx;
-
-            const pageData = STORY_PAGES[currentPageIndex];
-            if (pageData && pageData.characterId) {
-                activeCharacterId = pageData.characterId;
-                characterVisualState[pageData.characterId] = {
-                    anim: pageData.anim || 'anim-idle',
-                    bubble: pageData.dialogue
-                };
-                const badge = document.getElementById('badge-active-char');
-                const charObj = getCharacterById(pageData.characterId);
-                if (badge && charObj) {
-                    badge.innerText = `🎭 控制角色：${charObj.name}`;
-                }
-            }
-
-            renderCharacterSelector();
-            renderSelectedCharacterActions();
-            renderStage();
-            render37PagesGrid();
-            refreshAllControllerUIs();
-            broadcastStateToControllers();
-
-            if (shouldSpeak) {
-                speakCurrentScene(false);
-            }
+      } catch (err) {
+        if (showToast) {
+          showGlobalNotice('更新雲端資料失敗：' + err.message, 'danger');
         }
+      }
+    }
 
-        function nextStoryScene() {
-            goToStoryPage(currentPageIndex + 1, true);
-        }
+    // Apps Script Web App 跨網域呼叫（使用 text/plain 避免預檢請求阻擋）
+    async function callGasApi(bodyObj) {
+      const resp = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      });
+      const text = await resp.text();
+      return JSON.parse(text);
+    }
 
-        function prevStoryScene() {
-            goToStoryPage(currentPageIndex - 1, true);
-        }
+    // ====== 統計與明細（合併雲端快取 + 本機待上傳還車快照） ======
+    function clearFilters() {
+      document.getElementById('filterMonth').value = '';
+      document.getElementById('filterKeyword').value = '';
+      renderStats();
+    }
 
-        /**
-         * 渲染左側角色選擇清單
-         */
-        function renderCharacterSelector() {
-            const container = document.getElementById('host-character-list');
-            if (!container) return;
-            container.innerHTML = '';
+    function getCombinedRecords() {
+      const cloudRecords = Array.isArray(serverCache.records) ? serverCache.records : [];
+      const cloudIds = new Set(cloudRecords.map((r) => r.id));
 
-            CHARACTERS.forEach(c => {
-                const isSelected = c.id === activeCharacterId;
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = `tactile-btn w-full p-2.5 rounded-2xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
-                    isSelected
-                        ? 'bg-gradient-to-r from-blue-600 to-teal-600 text-white border-blue-900'
-                        : `${c.accentBg} ${c.accentBorder} text-slate-900 hover:brightness-95`
-                }`;
-                btn.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="text-2xl flex-shrink-0">${c.emoji}</span>
-                        <div class="min-w-0">
-                            <div class="font-black text-sm truncate">${escapeHtml(c.name)}</div>
-                            <div class="text-[11px] font-bold ${isSelected ? 'text-blue-100' : 'text-slate-600'} truncate">
-                                代表食物：${c.foodEmoji}
-                            </div>
-                        </div>
-                    </div>
-                    <span class="text-xs font-black px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-700'}">
-                        ${isSelected ? '控制中' : '切換'}
-                    </span>
-                `;
-                btn.addEventListener('click', () => selectCharacter(c.id, true));
-                container.appendChild(btn);
-            });
-        }
+      const localPendingReturns = pendingQueue
+        .filter((q) => q.type === 'return' && q.snapshot && !cloudIds.has(q.snapshot.id))
+        .map((q) => ({ ...q.snapshot, _pendingUpload: true }));
 
-        /**
-         * 渲染目前選中角色的專屬動作按鈕
-         */
-        function renderSelectedCharacterActions() {
-            const charObj = getCharacterById(activeCharacterId);
-            const titleEl = document.getElementById('selected-char-control-title');
-            const gridEl = document.getElementById('host-char-actions-grid');
-            if (!charObj || !gridEl) return;
+      return [...localPendingReturns, ...cloudRecords];
+    }
 
-            if (titleEl) {
-                titleEl.innerText = `🎮 ${charObj.emoji} ${charObj.name} 專屬動作控制`;
-            }
+    function renderStats() {
+      const monthVal = document.getElementById('filterMonth').value.trim();
+      const kwVal = document.getElementById('filterKeyword').value.trim().toLowerCase();
 
-            gridEl.innerHTML = '';
-            charObj.actions.forEach(act => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'tactile-btn p-3 rounded-2xl bg-white hover:bg-amber-50 border-2 border-slate-300 hover:border-amber-500 text-left flex flex-col gap-1 cursor-pointer';
-                btn.innerHTML = `
-                    <div class="flex items-center gap-1.5 font-black text-sm text-slate-900">
-                        <span class="text-lg">${act.emoji}</span>
-                        <span class="truncate">${escapeHtml(act.label)}</span>
-                    </div>
-                    <div class="text-xs font-bold text-rose-600 truncate">${escapeHtml(act.say)}</div>
-                `;
-                btn.addEventListener('click', () => triggerCharacterAction(charObj.id, act.id, '大螢幕'));
-                gridEl.appendChild(btn);
-            });
-        }
+      const promptBox = document.getElementById('statsPrompt');
+      const resultArea = document.getElementById('statsResultArea');
 
-        /**
-         * 渲染主舞台內容
-         */
-        function renderStage() {
-            const pageData = STORY_PAGES[currentPageIndex] || STORY_PAGES[0];
-            const pageBadge = document.getElementById('stage-page-badge');
-            const sceneTitle = document.getElementById('stage-scene-title');
-            const dialogueMain = document.getElementById('stage-dialogue-main');
-            const speakerTag = document.getElementById('stage-speaker-tag');
-            const narrationText = document.getElementById('stage-narration-text');
-            const guidanceText = document.getElementById('stage-guidance-text');
-            const charRow = document.getElementById('stage-characters-row');
+      if (!monthVal && !kwVal) {
+        promptBox.classList.remove('hidden');
+        resultArea.classList.add('hidden');
+        return;
+      }
 
-            if (pageBadge) pageBadge.innerText = `第 ${pageData.page} 頁 / 共 37 頁`;
-            if (sceneTitle) sceneTitle.innerText = pageData.title;
-            if (dialogueMain) dialogueMain.innerText = pageData.dialogue;
+      promptBox.classList.add('hidden');
+      resultArea.classList.remove('hidden');
 
-            const activeChar = getCharacterById(activeCharacterId);
-            if (speakerTag && activeChar) speakerTag.innerText = activeChar.name;
+      const allRecords = getCombinedRecords();
+      const filtered = allRecords.filter((r) => {
+        const matchMonth = !monthVal || r.month === monthVal;
+        const searchable = [
+          r.driverName,
+          r.returnerName,
+          r.location,
+          r.purpose,
+          r.conditionNote,
+          r.depDate,
+          r.retDate
+        ].join(' ').toLowerCase();
+        const matchKw = !kwVal || searchable.includes(kwVal);
+        return matchMonth && matchKw;
+      });
 
-            if (narrationText) narrationText.innerText = pageData.narration;
-            if (guidanceText) {
-                guidanceText.classList.toggle('hidden', !showPhoneticHint);
-                guidanceText.innerText = pageData.guidance;
-            }
+      const totalDistance = filtered.reduce((sum, r) => sum + (Number(r.distance) || 0), 0);
+      const totalFuelCost = filtered.reduce((sum, r) => sum + (Number(r.fuelCost) || 0), 0);
 
-            if (!charRow) return;
-            charRow.innerHTML = '';
+      document.getElementById('statCount').textContent = `${filtered.length} 筆`;
+      document.getElementById('statDistance').textContent = `${totalDistance} km`;
+      document.getElementById('statFuelCost').textContent = `$${totalFuelCost.toLocaleString()}`;
 
-            CHARACTERS.forEach(c => {
-                const isControlled = c.id === activeCharacterId;
-                const vis = characterVisualState[c.id] || { anim: 'anim-idle', bubble: c.foodEmoji };
+      const tbody = document.getElementById('recordsTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:20px;">查無符合條件的紀錄</td></tr>';
+        return;
+      }
 
-                const card = document.createElement('div');
-                card.id = `stage-char-${c.id}`;
-                card.className = `anim-idle relative rounded-2xl p-2.5 border-2 transition-all cursor-pointer flex flex-col items-center text-center ${
-                    isControlled
-                        ? 'bg-white/95 border-rose-500 ring-4 ring-rose-200 shadow-lg -translate-y-1'
-                        : 'bg-white/80 border-slate-300 hover:bg-white'
-                }`;
-                card.innerHTML = `
-                    <div class="w-full mb-1.5 px-2 py-0.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-black text-slate-800 truncate">
-                        ${escapeHtml(vis.bubble)}
-                    </div>
-                    <div class="text-4xl md:text-5xl leading-none my-1">${c.emoji}</div>
-                    <div class="text-xs font-black text-slate-900 truncate w-full">${escapeHtml(c.shortName)}</div>
-                    <div class="text-[11px] font-bold text-slate-500">${c.foodEmoji}</div>
-                `;
-                card.addEventListener('click', () => selectCharacter(c.id, true));
-                charRow.appendChild(card);
-            });
-        }
+      tbody.innerHTML = filtered.map((r) => {
+        const pillClass = r._pendingUpload
+          ? 'pill-pending'
+          : (r.status === '出車中' ? 'pill-active' : 'pill-done');
+        const statusLabel = r._pendingUpload ? '待上傳' : r.status;
 
-        /**
-         * 渲染完整 37 頁繪本分鏡網格
-         */
-        function filterPages(segmentKey) {
-            currentPageFilter = segmentKey;
-            render37PagesGrid();
-        }
+        const mileageText = r.retMileage !== null && r.retMileage !== undefined && r.retMileage !== ''
+          ? `${r.depMileage} → ${r.retMileage}`
+          : `${r.depMileage} → 未還車`;
+        const fuelText = r.retFuel !== null && r.retFuel !== undefined && r.retFuel !== ''
+          ? `${r.retFuel} 格`
+          : '-';
+        const retInfo = [
+          r.retDate ? `${r.retDate} ${r.retTime}` : '',
+          r.conditionNote ? escapeHtml(r.conditionNote) : '',
+          r.photoUrl && r.photoUrl.startsWith('http')
+            ? `<a href="${escapeHtml(r.photoUrl)}" target="_blank">查看照片</a>`
+            : (r.photoUrl ? escapeHtml(r.photoUrl) : '')
+        ].filter(Boolean).join('<br>');
 
-        function render37PagesGrid() {
-            const grid = document.getElementById('pages-37-grid');
-            if (!grid) return;
-            grid.innerHTML = '';
+        return `
+          <tr>
+            <td><span class="status-pill ${pillClass}">${escapeHtml(statusLabel)}</span></td>
+            <td>${escapeHtml(r.depDate)} ${escapeHtml(r.depTime)}</td>
+            <td>${escapeHtml(r.driverName)}${r.returnerName && r.returnerName !== r.driverName ? `<br><small>還：${escapeHtml(r.returnerName)}</small>` : ''}</td>
+            <td>${escapeHtml(r.location)}／${escapeHtml(r.purpose)}</td>
+            <td>${mileageText}</td>
+            <td>${r.status === '已還車' ? `${r.distance} km` : '-'}</td>
+            <td>${fuelText}</td>
+            <td>$${(Number(r.fuelCost) || 0).toLocaleString()}</td>
+            <td>${retInfo || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
 
-            const filtered = STORY_PAGES.filter(p => currentPageFilter === 'all' || p.segment === currentPageFilter);
+    function showGlobalNotice(message, type) {
+      const box = document.getElementById('globalNotice');
+      box.className = `alert alert-${type}`;
+      box.textContent = message;
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
 
-            filtered.forEach(p => {
-                const actualIndex = STORY_PAGES.findIndex(item => item.page === p.page);
-                const isCurrent = actualIndex === currentPageIndex;
-                const charObj = getCharacterById(p.characterId);
-
-                const card = document.createElement('button');
-                card.type = 'button';
-                card.className = `p-3.5 rounded-2xl border-2 text-left flex flex-col justify-between gap-2 transition cursor-pointer ${
-                    isCurrent
-                        ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-200'
-                        : 'bg-slate-50 hover:bg-white border-slate-200 hover:border-blue-400'
-                }`;
-                card.innerHTML = `
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900">
-                            第 ${p.page} 頁
-                        </span>
-                        <span class="text-xs font-black text-slate-600">
-                            ${charObj ? `${charObj.emoji} ${charObj.shortName}` : ''}
-                        </span>
-                    </div>
-                    <div class="font-black text-sm text-slate-900">${escapeHtml(p.title)}</div>
-                    <div class="font-black text-base text-rose-700 bg-white px-2.5 py-1 rounded-xl border border-slate-200">
-                        ${escapeHtml(p.dialogue)}
-                    </div>
-                    <div class="text-xs text-slate-600 line-clamp-2 font-medium">${escapeHtml(p.narration)}</div>
-                `;
-                card.addEventListener('click', () => {
-                    switchViewMode('theater');
-                    goToStoryPage(actualIndex, true);
-                });
-                grid.appendChild(card);
-            });
-        }
-
-        /**
-         * 掛載共用控制器介面（同時供手機端與模擬控制器使用）
-         */
-        function mountControllerTemplate(targetEl, isSim) {
-            if (!targetEl) return;
-            const tpl = document.getElementById('controller-ui-template');
-            if (!tpl) return;
-            targetEl.innerHTML = '';
-            targetEl.appendChild(tpl.content.cloneNode(true));
-
-            const prevBtn = targetEl.querySelector('[data-role="btn-prev-scene"]');
-            const nextBtn = targetEl.querySelector('[data-role="btn-next-scene"]');
-            const toggleSpeechBtn = targetEl.querySelector('[data-role="btn-toggle-speech"]');
-            const speakNowBtn = targetEl.querySelector('[data-role="btn-speak-now"]');
-
-            if (prevBtn) {
-                prevBtn.addEventListener('click', () => {
-                    if (isSim) {
-                        prevStoryScene();
-                    } else {
-                        sendControllerCommand({ type: 'CTRL_PREV_SCENE' });
-                    }
-                });
-            }
-
-            if (nextBtn) {
-                nextBtn.addEventListener('click', () => {
-                    if (isSim) {
-                        nextStoryScene();
-                    } else {
-                        sendControllerCommand({ type: 'CTRL_NEXT_SCENE' });
-                    }
-                });
-            }
-
-            if (toggleSpeechBtn) {
-                toggleSpeechBtn.addEventListener('click', () => {
-                    ttsEnabled = !ttsEnabled;
-                    updateTtsUi();
-                    refreshAllControllerUIs();
-                    if (!isSim) {
-                        sendControllerCommand({ type: 'CTRL_SET_TTS_ENABLED', enabled: ttsEnabled });
-                    } else {
-                        broadcastStateToControllers();
-                    }
-                });
-            }
-
-            if (speakNowBtn) {
-                speakNowBtn.addEventListener('click', () => {
-                    if (isSim) {
-                        speakCurrentScene(true);
-                    } else {
-                        sendControllerCommand({ type: 'CTRL_SPEAK_CURRENT' });
-                        const pageData = STORY_PAGES[currentPageIndex];
-                        if (pageData) {
-                            speakText(`${pageData.title}。${pageData.narration} ${pageData.guidance}`, true);
-                        }
-                    }
-                });
-            }
-        }
-
-        /**
-         * 刷新所有控制器畫面（角色按鈕、動作按鈕、頁數與口語說明預覽）
-         */
-        function refreshAllControllerUIs() {
-            const mounts = [
-                { el: document.getElementById('sim-controller-mount'), isSim: true },
-                { el: document.getElementById('mobile-controller-mount'), isSim: false }
-            ];
-
-            const activeChar = getCharacterById(activeCharacterId) || CHARACTERS[0];
-            const pageData = STORY_PAGES[currentPageIndex] || STORY_PAGES[0];
-
-            mounts.forEach(({ el, isSim }) => {
-                if (!el || !el.firstElementChild) return;
-
-                const charLabel = el.querySelector('[data-role="ctrl-active-char-label"]');
-                if (charLabel) charLabel.innerText = `${activeChar.emoji} ${activeChar.shortName}`;
-
-                const pageInd = el.querySelector('[data-role="ctrl-page-indicator"]');
-                if (pageInd) pageInd.innerText = `第 ${pageData.page} / 37 頁`;
-
-                const toggleSpeechBtn = el.querySelector('[data-role="btn-toggle-speech"]');
-                if (toggleSpeechBtn) {
-                    toggleSpeechBtn.innerText = ttsEnabled ? '語音：開' : '語音：關';
-                }
-
-                // 渲染角色按鈕
-                const charBtnsWrap = el.querySelector('[data-role="ctrl-char-buttons"]');
-                if (charBtnsWrap) {
-                    charBtnsWrap.innerHTML = '';
-                    CHARACTERS.forEach(c => {
-                        const selected = c.id === activeCharacterId;
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = `tactile-btn py-2 px-2.5 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 cursor-pointer ${
-                            selected
-                                ? 'bg-blue-600 text-white border-blue-900'
-                                : 'bg-slate-50 text-slate-800 border-slate-200'
-                        }`;
-                        btn.innerHTML = `<span>${c.emoji}</span><span class="truncate">${escapeHtml(c.shortName)}</span>`;
-                        btn.addEventListener('click', () => {
-                            if (isSim) {
-                                selectCharacter(c.id, true);
-                            } else {
-                                activeCharacterId = c.id;
-                                refreshAllControllerUIs();
-                                sendControllerCommand({ type: 'CTRL_SELECT_CHARACTER', characterId: c.id });
-                            }
-                        });
-                        charBtnsWrap.appendChild(btn);
-                    });
-                }
-
-                // 渲染目前角色的動作按鈕
-                const actionBtnsWrap = el.querySelector('[data-role="ctrl-action-buttons"]');
-                if (actionBtnsWrap) {
-                    actionBtnsWrap.innerHTML = '';
-                    activeChar.actions.forEach(act => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'tactile-btn p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-left flex flex-col gap-0.5 cursor-pointer';
-                        btn.innerHTML = `
-                            <span class="text-xs font-black text-slate-900 truncate">${act.emoji} ${escapeHtml(act.label)}</span>
-                            <span class="text-[11px] font-bold text-rose-700 truncate">${escapeHtml(act.say)}</span>
-                        `;
-                        btn.addEventListener('click', () => {
-                            if (isSim) {
-                                triggerCharacterAction(activeChar.id, act.id, '模擬手機');
-                            } else {
-                                updateControllerSpokenPreview(act.speech);
-                                sendControllerCommand({
-                                    type: 'CTRL_TRIGGER_ACTION',
-                                    characterId: activeChar.id,
-                                    actionId: act.id
-                                });
-                                if (ttsEnabled) {
-                                    speakText(act.speech, false);
-                                }
-                            }
-                        });
-                        actionBtnsWrap.appendChild(btn);
-                    });
-                }
-            });
-
-            updateControllerSpokenPreview(`${pageData.title}：${pageData.guidance}`);
-        }
-
-        function updateControllerSpokenPreview(text) {
-            const previews = document.querySelectorAll('[data-role="ctrl-spoken-preview"]');
-            previews.forEach(p => {
-                p.innerText = `🗣️ ${text}`;
-            });
-        }
-
-        /**
-         * 大螢幕端 PeerJS + QRCode 初始化
-         */
-        function initHostPeerConnection() {
-            if (typeof Peer === 'undefined') {
-                updateQrBadge('⚠️ PeerJS 載入中，可使用模擬控制器', false);
-                return;
-            }
-
-            try {
-                peer = new Peer();
-                peer.on('open', (id) => {
-                    const baseUrl = window.location.href.split('?')[0];
-                    const joinUrl = `${baseUrl}?host=${encodeURIComponent(id)}`;
-                    updateQrBadge('📱 QR 控制器：已就緒（等待掃碼）', true);
-
-                    ['join-url-preview', 'join-url-preview-large'].forEach(elId => {
-                        const el = document.getElementById(elId);
-                        if (el) el.innerText = joinUrl;
-                    });
-
-                    renderQrCodeInto('qrcode', joinUrl, 190);
-                    renderQrCodeInto('qrcode-large', joinUrl, 240);
-                });
-
-                peer.on('connection', (conn) => {
-                    conn.on('open', () => {
-                        connectedControllers.set(conn.peer, conn);
-                        updateConnectedControllersUi();
-                        broadcastStateToControllers();
-
-                        conn.on('data', (data) => {
-                            if (!data || typeof data !== 'object') return;
-                            handleIncomingControllerData(data);
-                        });
-
-                        conn.on('close', () => {
-                            connectedControllers.delete(conn.peer);
-                            updateConnectedControllersUi();
-                        });
-                    });
-                });
-
-                peer.on('error', () => {
-                    updateQrBadge('⚠️ 網路連線受限，可使用模擬控制器', false);
-                });
-            } catch (_) {
-                updateQrBadge('⚠️ 無法建立 QR 連線，可使用模擬控制器', false);
-            }
-        }
-
-        function renderQrCodeInto(targetId, urlText, size) {
-            const el = document.getElementById(targetId);
-            if (!el || typeof QRCode === 'undefined') return;
-            el.innerHTML = '';
-            new QRCode(el, {
-                text: urlText,
-                width: size,
-                height: size
-            });
-        }
-
-        function updateQrBadge(text, isReady) {
-            const badge = document.getElementById('badge-qr-status');
-            if (!badge) return;
-            badge.innerText = text;
-            badge.className = isReady
-                ? 'px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-teal-50 border-2 border-teal-400 text-teal-900'
-                : 'px-3 py-1.5 rounded-full text-xs md:text-sm font-black bg-amber-50 border-2 border-amber-400 text-amber-900';
-        }
-
-        function updateConnectedControllersUi() {
-            const count = connectedControllers.size;
-            const box = document.getElementById('connected-controllers-box');
-            if (box) {
-                box.innerText = count > 0
-                    ? `✅ 已連線手機控制器：${count} 台（可控制所有角色）`
-                    : '已連線手機控制器：0 台';
-            }
-            if (count > 0) {
-                updateQrBadge(`📱 QR 控制器：已連線 ${count} 台`, true);
-            }
-        }
-
-        function handleIncomingControllerData(data) {
-            if (data.type === 'CTRL_SELECT_CHARACTER') {
-                selectCharacter(data.characterId, true);
-            } else if (data.type === 'CTRL_TRIGGER_ACTION') {
-                triggerCharacterAction(data.characterId, data.actionId, '手機 QR 控制器');
-            } else if (data.type === 'CTRL_NEXT_SCENE') {
-                nextStoryScene();
-            } else if (data.type === 'CTRL_PREV_SCENE') {
-                prevStoryScene();
-            } else if (data.type === 'CTRL_SET_TTS_ENABLED') {
-                ttsEnabled = Boolean(data.enabled);
-                updateTtsUi();
-                refreshAllControllerUIs();
-                broadcastStateToControllers();
-            } else if (data.type === 'CTRL_SPEAK_CURRENT') {
-                speakCurrentScene(true);
-            } else if (data.type === 'CTRL_REQUEST_SYNC') {
-                broadcastStateToControllers();
-            }
-        }
-
-        function broadcastStateToControllers() {
-            if (!connectedControllers.size) return;
-            const pageData = STORY_PAGES[currentPageIndex] || STORY_PAGES[0];
-            const payload = {
-                type: 'SYNC_STATE',
-                activeCharacterId,
-                currentPageIndex,
-                pageNumber: pageData.page,
-                sceneTitle: pageData.title,
-                guidance: pageData.guidance,
-                ttsEnabled
-            };
-            connectedControllers.forEach((conn) => {
-                if (conn && conn.open) {
-                    conn.send(payload);
-                }
-            });
-        }
-
-        /**
-         * 手機端 PeerJS 連線初始化
-         */
-        function initMobilePeerConnection(hostId) {
-            const statusEl = document.getElementById('mobile-conn-status');
-            if (typeof Peer === 'undefined') {
-                if (statusEl) statusEl.innerText = '⚠️ PeerJS 載入失敗';
-                return;
-            }
-
-            peer = new Peer();
-            peer.on('open', () => {
-                hostConn = peer.connect(hostId);
-                hostConn.on('open', () => {
-                    if (statusEl) {
-                        statusEl.innerText = '✅ 已連線大螢幕！可自由切換角色並操作動作';
-                    }
-                    hostConn.send({ type: 'CTRL_REQUEST_SYNC' });
-                });
-
-                hostConn.on('data', (data) => {
-                    if (!data || data.type !== 'SYNC_STATE') return;
-                    if (data.activeCharacterId) activeCharacterId = data.activeCharacterId;
-                    if (typeof data.currentPageIndex === 'number') currentPageIndex = data.currentPageIndex;
-                    if (typeof data.ttsEnabled === 'boolean') ttsEnabled = data.ttsEnabled;
-                    refreshAllControllerUIs();
-                    if (data.guidance) {
-                        updateControllerSpokenPreview(`${data.sceneTitle || ''}：${data.guidance}`);
-                    }
-                });
-
-                hostConn.on('close', () => {
-                    if (statusEl) statusEl.innerText = '⚠️ 與大螢幕連線中斷，請重新掃碼';
-                });
-            });
-        }
-
-        function sendControllerCommand(msg) {
-            if (hostConn && hostConn.open) {
-                hostConn.send(msg);
-            }
-        }
-
-        /**
-         * 工具函式
-         */
-        function getCharacterById(id) {
-            return CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
-        }
-
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-    </script>
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
 </body>
 </html>
