@@ -549,12 +549,12 @@
             </div>
             <div>
               <label for="depFuel">出發油量格數（0～4格，每0.5格）</label>
-              <select id="depFuel" required></select>
+              <select id="depFuel" required onchange="this.blur()"></select>
               <div class="hint" id="depFuelHint"></div>
             </div>
             <div>
               <label for="depLocation">公出地點</label>
-              <select id="depLocation" onchange="toggleCustomInput('depLocation', 'depLocationCustom')" required>
+              <select id="depLocation" onchange="onSelectPick('depLocation', 'depLocationCustom', this)" required>
                 <option value="">請選擇公出地點</option>
                 <option value="台中">台中</option>
                 <option value="彰化">彰化</option>
@@ -569,7 +569,7 @@
             </div>
             <div>
               <label for="depPurpose">公出事由</label>
-              <select id="depPurpose" onchange="toggleCustomInput('depPurpose', 'depPurposeCustom')" required>
+              <select id="depPurpose" onchange="onSelectPick('depPurpose', 'depPurposeCustom', this)" required>
                 <option value="">請選擇公出事由</option>
                 <option value="親訪">親訪</option>
                 <option value="活動">活動</option>
@@ -622,7 +622,7 @@
             </div>
             <div>
               <label for="retFuel">剩餘油量格數（0～4格，每0.5格）</label>
-              <select id="retFuel" required onchange="checkReturnWarnings()"></select>
+              <select id="retFuel" required onchange="checkReturnWarnings(); this.blur();"></select>
             </div>
             <div class="full">
               <label for="retFuelCost">加油金額（元，未加油請填 0）</label>
@@ -672,7 +672,7 @@
         <div class="form-grid" style="margin-bottom: 14px;">
           <div>
             <label for="filterMonth">選擇月份</label>
-            <input type="month" id="filterMonth" onchange="renderStats()" />
+            <input type="month" id="filterMonth" onchange="renderStats(); this.blur();" />
           </div>
           <div>
             <label for="filterKeyword">關鍵字搜尋（人員、地點、事由、車況）</label>
@@ -1171,6 +1171,17 @@
       updateClockAndDateFields();
       if (tabName === 'stats') {
         renderStats();
+      }
+    }
+
+    function onSelectPick(selectId, customInputId, selectEl) {
+      toggleCustomInput(selectId, customInputId);
+      const val = selectEl.value;
+      if (val === '其它') {
+        const customInput = document.getElementById(customInputId);
+        setTimeout(() => customInput && customInput.focus(), 50);
+      } else if (selectEl && typeof selectEl.blur === 'function') {
+        setTimeout(() => selectEl.blur(), 30);
       }
     }
 
