@@ -150,6 +150,11 @@
       color: #fff;
     }
 
+    .btn-reauth {
+      background: var(--warning);
+      color: #fff;
+    }
+
     .btn-ghost {
       background: #e2e8f0;
       color: #1e293b;
@@ -469,7 +474,7 @@
           <div>帳號：<span id="userEmail">-</span></div>
           <div>時間：<span id="liveClock">--</span></div>
         </div>
-        <button type="button" id="logoutBtn" class="btn-sm btn-ghost hidden" onclick="signOutUser()">切換帳號</button>
+        <button type="button" id="logoutBtn" class="btn-sm btn-ghost hidden" onclick="openReauthPrompt(false)">切換帳號</button>
       </div>
     </div>
 
@@ -479,6 +484,10 @@
     <div id="loginCard" class="card hidden">
       <div class="card-title">
         <span>Google 帳號驗證（@chaca.org.tw）</span>
+        <button type="button" id="cancelReauthBtn" class="btn-sm btn-ghost hidden" onclick="cancelReauth()">返回系統</button>
+      </div>
+      <div id="reauthQueueNotice" class="alert alert-warning hidden" style="margin-bottom: 12px;">
+        系統已為您保留本機待上傳紀錄，重新完成 @chaca.org.tw 登入後將自動接續上傳。
       </div>
       <p style="margin-bottom: 14px; font-size: 14.5px; color: var(--muted);">
         請使用您的 <strong>@chaca.org.tw</strong> Google 帳號登入。登入後系統會記住您的身分與最新車況，讓您在地下室無網路時也能順利出車與還車。
@@ -498,6 +507,7 @@
           <span id="lastSyncText" class="hint" style="margin-left: 8px;">尚未同步</span>
         </div>
         <div class="sync-actions">
+          <button type="button" id="reauthNowBtn" class="btn-sm btn-reauth hidden" onclick="openReauthPrompt(true)">重新登入以續傳</button>
           <button type="button" id="syncNowBtn" class="btn-sm btn-sync" onclick="syncPendingQueue(true)">立即上傳</button>
           <button type="button" id="refreshServerBtn" class="btn-sm btn-ghost" onclick="refreshFromServer(true)">更新雲端資料</button>
         </div>
@@ -741,6 +751,8 @@
     let compressedPhoto = null;
     let isSyncing = false;
     let lastAutoSyncAt = 0;
+    let needsReauth = false;
+    let isReauthMode = false;
 
     document.addEventListener('DOMContentLoaded', async () => {
       registerServiceWorker();
@@ -781,7 +793,7 @@
           await autoSyncAndDownload(true);
         }
       } else {
-        showLoginScreen();
+        showLoginScreen(false);
       }
     });
 
@@ -789,15 +801,38 @@
       return Boolean(authSession && authSession.email && authSession.email.endsWith('@' + ALLOWED_DOMAIN));
     }
 
+    function setNeedsReauthState(flag) {
+      needsReauth = Boolean(flag);
+      const btn = document.getElementById('reauthNowBtn');
+      if (btn) {
+        btn.classList.toggle('hidden', !needsReauth);
+      }
+    }
+
+    function isAuthExpiredError(message) {
+      const msg = String(message || '').toLowerCase();
+      return (
+        msg.includes('憑證無效') ||
+        msg.includes('已過期') ||
+        msg.includes('過期') ||
+        msg.includes('token') ||
+        msg.includes('登入') ||
+        msg.includes('unauthorized') ||
+        msg.includes('invalid')
+      );
+    }
+
     async function autoSyncAndDownload(isInitialOpen) {
       const now = Date.now();
       if (!isInitialOpen && now - lastAutoSyncAt < 8000) return;
       lastAutoSyncAt = now;
 
-      if (pendingQueue.length > 0) {
+      if (pendingQueue.length > 0 && !needsReauth) {
         await syncPendingQueue(false);
       }
-      await refreshFromServer(false);
+      if (!needsReauth) {
+        await refreshFromServer(false);
+      }
     }
 
     function registerServiceWorker() {
@@ -907,10 +942,14 @@
       document.getElementById('lastSyncText').textContent = `上次同步：${nowStr}`;
     }
 
-    function showLoginScreen() {
+    function showLoginScreen(preserveQueue = false) {
+      isReauthMode = Boolean(preserveQueue);
       document.getElementById('loadingBox').classList.add('hidden');
       document.getElementById('mainApp').classList.add('hidden');
       document.getElementById('loginCard').classList.remove('hidden');
+
+      document.getElementById('cancelReauthBtn').classList.toggle('hidden', !isReauthMode);
+      document.getElementById('reauthQueueNotice').classList.toggle('hidden', !(isReauthMode && pendingQueue.length > 0));
 
       if (!navigator.onLine) {
         document.getElementById('offlineLoginHint').classList.remove('hidden');
@@ -926,6 +965,7 @@
             hosted_domain: ALLOWED_DOMAIN,
             auto_select: false
           });
+          document.getElementById('googleSignInBtn').innerHTML = '';
           window.google.accounts.id.renderButton(
             document.getElementById('googleSignInBtn'),
             { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
@@ -935,6 +975,26 @@
         }
       };
       tryInitGsi();
+    }
+
+    function openReauthPrompt(fromExpiredSync) {
+      if (!navigator.onLine) {
+        showGlobalNotice('目前處於離線狀態，無法連線取得新的 Google 登入憑證，請先回到有網路的地方再重新登入。', 'warning');
+        return;
+      }
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.disableAutoSelect();
+      }
+      showLoginScreen(true);
+      if (fromExpiredSync || pendingQueue.length > 0) {
+        showGlobalNotice('請重新登入 @chaca.org.tw 帳號以更新憑證，本機待上傳紀錄已完整保留。', 'warning');
+      }
+    }
+
+    function cancelReauth() {
+      if (!isAuthorizedSession()) return;
+      isReauthMode = false;
+      enterApp();
     }
 
     function parseJwtPayload(token) {
@@ -968,28 +1028,27 @@
           exp: payload.exp || 0
         };
         localStorage.setItem(LS_KEYS.AUTH, JSON.stringify(authSession));
-        showGlobalNotice(`歡迎 ${authSession.name}（${authSession.email}）`, 'success');
+        setNeedsReauthState(false);
+        isReauthMode = false;
+
         enterApp();
+        await refreshQueueCount();
 
         if (navigator.onLine) {
-          await autoSyncAndDownload(true);
+          if (pendingQueue.length > 0) {
+            showGlobalNotice(`已更新登入憑證，正在自動上傳 ${pendingQueue.length} 筆待上傳紀錄...`, 'info');
+            await syncPendingQueue(false);
+            await refreshFromServer(false);
+          } else {
+            showGlobalNotice(`歡迎 ${authSession.name}（${authSession.email}）`, 'success');
+            await autoSyncAndDownload(true);
+          }
+        } else {
+          showGlobalNotice(`歡迎 ${authSession.name}（${authSession.email}）`, 'success');
         }
       } catch (err) {
         showGlobalNotice('登入資訊解析失敗：' + err.message, 'danger');
       }
-    }
-
-    function signOutUser() {
-      if (pendingQueue.length > 0) {
-        showGlobalNotice('尚有待上傳的本機紀錄，請先完成上傳後再切換帳號。', 'warning');
-        return;
-      }
-      localStorage.removeItem(LS_KEYS.AUTH);
-      authSession = null;
-      if (window.google && window.google.accounts && window.google.accounts.id) {
-        window.google.accounts.id.disableAutoSelect();
-      }
-      showLoginScreen();
     }
 
     function enterApp() {
@@ -1209,7 +1268,6 @@
         return;
       }
 
-      // 依按下出車按鈕的當下時間建立紀錄
       const { dateStr: depDate, timeStr: depTime, compactStamp } = extractDateAndTime(new Date());
       document.getElementById('depDateDisplay').value = depDate;
       document.getElementById('depTimeDisplay').value = depTime;
@@ -1249,7 +1307,7 @@
       applyStateToUI();
       showGlobalNotice(`出車紀錄已記錄在本機（出車時間：${depDate} ${depTime}）！有網路時將自動上傳。`, 'success');
 
-      if (navigator.onLine) {
+      if (navigator.onLine && !needsReauth) {
         await syncPendingQueue(false);
       }
     }
@@ -1273,7 +1331,6 @@
       const fuelCost = Number(document.getElementById('retFuelCost').value || 0);
       const returnerName = document.getElementById('retDriverName').value.trim() || authSession.name;
 
-      // 依按下還車按鈕的當下時間建立紀錄
       const { dateStr: retDate, timeStr: retTime } = extractDateAndTime(new Date());
       document.getElementById('retDateDisplay').value = retDate;
       document.getElementById('retTimeDisplay').value = retTime;
@@ -1331,7 +1388,7 @@
       applyStateToUI();
       showGlobalNotice(`還車紀錄已記錄在本機（還車時間：${retDate} ${retTime}，本次行駛 ${retMileage - activeCopy.depMileage} 公里）！有網路時將自動上傳。`, 'success');
 
-      if (navigator.onLine) {
+      if (navigator.onLine && !needsReauth) {
         await syncPendingQueue(false);
       }
     }
@@ -1340,12 +1397,16 @@
       pendingQueue = await idbGetAllQueue();
       document.getElementById('pendingCount').textContent = String(pendingQueue.length);
       document.getElementById('syncNowBtn').disabled = pendingQueue.length === 0 || !navigator.onLine || isSyncing;
+      if (pendingQueue.length === 0) {
+        setNeedsReauthState(false);
+      }
     }
 
     async function syncPendingQueue(showToast = false) {
       if (!navigator.onLine || isSyncing) return;
       pendingQueue = await idbGetAllQueue();
       if (pendingQueue.length === 0) {
+        setNeedsReauthState(false);
         await refreshQueueCount();
         if (showToast) showGlobalNotice('目前沒有待上傳的本機紀錄。', 'info');
         return;
@@ -1355,6 +1416,8 @@
       await refreshQueueCount();
 
       let uploadedCount = 0;
+      let hitAuthError = false;
+
       for (const item of pendingQueue) {
         try {
           const res = await callGasApi({
@@ -1371,7 +1434,13 @@
           uploadedCount++;
         } catch (err) {
           console.warn('同步項目失敗，保留於佇列：', item.queueId, err);
-          showGlobalNotice(`部分紀錄尚未上傳完成（${err.message}），稍後將再嘗試。`, 'warning');
+          if (isAuthExpiredError(err.message)) {
+            hitAuthError = true;
+            setNeedsReauthState(true);
+            showGlobalNotice('Google 登入憑證無效或已過期，請點選「重新登入以續傳」，待上傳紀錄已保留。', 'warning');
+          } else {
+            showGlobalNotice(`部分紀錄尚未上傳完成（${err.message}），稍後將再嘗試。`, 'warning');
+          }
           break;
         }
       }
@@ -1379,8 +1448,11 @@
       isSyncing = false;
       await refreshQueueCount();
 
-      if (uploadedCount > 0) {
+      if (uploadedCount > 0 && !hitAuthError) {
+        setNeedsReauthState(false);
         showGlobalNotice(`已自動上傳 ${uploadedCount} 筆紀錄至雲端！`, 'success');
+      } else if (showToast && uploadedCount === 0 && !hitAuthError && pendingQueue.length > 0) {
+        showGlobalNotice('目前尚未成功上傳任何紀錄，請稍後再試。', 'warning');
       }
     }
 
@@ -1399,6 +1471,7 @@
           throw new Error((data && data.error) || '取得雲端資料失敗');
         }
 
+        setNeedsReauthState(false);
         serverCache = {
           defaults: data.defaults || { mileage: 0, fuel: 4 },
           records: Array.isArray(data.records) ? data.records : []
@@ -1409,7 +1482,12 @@
           showGlobalNotice('已更新最新雲端公務車紀錄！', 'success');
         }
       } catch (err) {
-        if (showToast) {
+        if (isAuthExpiredError(err.message)) {
+          setNeedsReauthState(true);
+          if (showToast) {
+            showGlobalNotice('Google 登入憑證無效或已過期，請點選「重新登入以續傳」。', 'warning');
+          }
+        } else if (showToast) {
           showGlobalNotice('更新雲端資料失敗：' + err.message, 'danger');
         }
       }
